@@ -3,7 +3,16 @@
 Необходимо установить unrar
 
 
-<code>sudo apt install unrar<code>
+```bash
+sudo apt install unrar
+python -m pip install -r requirements.txt
+cd nsfw
+npm ci
+cd ..
+python app.py
+```
+
+Требуется Python 3.10+ и Node.js 22. Обновлены списки Python/npm-зависимостей; сами библиотеки и базы данных в репозиторий не включаются.
 
 Функции: 
 1) Консоль sql для запросов

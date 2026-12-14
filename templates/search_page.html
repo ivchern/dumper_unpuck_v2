@@ -1,123 +1,143 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Search Across All Tables</title>
+    <title>VK Archive — Поиск по всем таблицам</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #333;
-            color: #fff;
-            margin: 0;
-            padding: 0;
+        :root {
+            --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7; --green: #3ecf8e; --orange: #f59e42; --red: #f05c6e; --yellow: #f5c842;
+            --text: #e8eaf0; --muted: #7a8499; --radius: 12px; --shadow: 0 8px 32px rgba(0,0,0,0.45);
         }
-
-        h1 {
-            text-align: center;
-            color: #4caf50;
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        nav {
+            background: rgba(22,27,39,0.92); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border); padding: 0 32px;
+            display: flex; align-items: center; gap: 4px;
+            position: sticky; top: 0; z-index: 100; height: 58px;
         }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; margin-right: 24px; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link { padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.18s; white-space: nowrap; }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--accent); background: rgba(79,142,247,0.12); }
 
-        form {
-            max-width: 600px;
-            margin: 20px auto;
-            background-color: #555;
-            padding: 20px;
-            border-radius: 5px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-        }
+        .container { max-width: 820px; margin: 0 auto; padding: 40px 24px 60px; }
+        .page-title { font-size: 1.7rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.5px; }
+        .page-subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 36px; }
 
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+
+        label { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 500; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .search-row { display: flex; gap: 10px; }
         input[type="text"] {
-            width: calc(100% - 20px);
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #777;
-            border-radius: 4px;
-            color: #333;
-            background-color: #fff;
+            flex: 1; padding: 12px 16px; background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 0.95rem;
+            outline: none; transition: border 0.18s, box-shadow 0.18s;
         }
+        input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,142,247,0.15); }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px;
+            border: none; border-radius: 10px; cursor: pointer;
+            font-family: 'Inter',sans-serif; font-size: 0.88rem; font-weight: 600; transition: all 0.18s; text-decoration: none;
+        }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: #3d7ef5; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(79,142,247,0.35); }
 
-        input[type="submit"] {
-            background-color: #4caf50;
-            color: #fff;
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 16px;
-        }
+        /* Results table */
+        .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: var(--bg3); }
+        th { padding: 12px 14px; font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; text-align: left; border-bottom: 1px solid var(--border); }
+        td { padding: 12px 14px; font-size: 0.88rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
+        tbody tr { transition: background 0.15s; }
+        tbody tr:hover { background: rgba(255,255,255,0.03); }
+        .tbl-tag { padding: 3px 8px; background: rgba(79,142,247,0.12); color: var(--accent); border-radius: 6px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+        .id-link { color: var(--green); text-decoration: none; font-weight: 600; }
+        .id-link:hover { text-decoration: underline; }
+        .msg-text { max-width: 380px; line-height: 1.5; color: var(--text); }
+        .date-cell { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
 
-        input[type="submit"]:hover {
-            background-color: #45a049;
-        }
-
-        table {
-            width: 90%;
-            margin: 20px auto;
-            border-collapse: collapse;
-            background-color: #555;
-        }
-
-        th, td {
-            border: 1px solid #777;
-            padding: 10px;
-            text-align: left;
-        }
-
-        th {
-            background-color: #4caf50;
-        }
-
-        td {
-            background-color: #444;
-        }
-
-        .clickable-id {
-            cursor: pointer;
-            color: #4caf50;
-        }
-
-        .clickable-id:hover {
-            text-decoration: underline;
-        }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 16px; display: block; }
+        .results-count { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
+        .results-count strong { color: var(--green); }
     </style>
 </head>
 <body>
-    <h1>Search Across All Tables</h1>
+<nav>
+    <a class="nav-brand" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link" href="/">🏠 Главная</a>
+        <a class="nav-link active" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
+    </div>
+</nav>
+<div class="container">
+    <div class="page-title">🔍 Поиск по всем таблицам</div>
+    <div class="page-subtitle">Быстрый поиск по всем диалогам базы данных</div>
 
-    <form action="/search_page" method="POST">
-        <input type="text" name="search_text" placeholder="Enter search term" value="%%}">
-        <input type="submit" value="Search">
-    </form>
+    <div class="card">
+        <form action="/search_page" method="POST" style="margin:0;">
+            <label for="search-input">Поисковый запрос</label>
+            <div class="search-row">
+                <input type="text" id="search-input" name="search_text" placeholder="Введите текст для поиска..." value="{{ search_text }}">
+                <button type="submit" class="btn btn-primary">🔍 Найти</button>
+            </div>
+        </form>
+    </div>
 
     {% if search_results %}
-        <h2 style="text-align: center; color: #4caf50;">Search Results for "{{ search_text }}"</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Table</th>
-                    <th>ID</th>
-                    <th>Message Text</th>
-                    <th>Message Date</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for result in search_results %}
-                    {% for row in result['results'] %}
+        {% set total = namespace(count=0) %}
+        {% for result in search_results %}{% set total.count = total.count + result['results']|length %}{% endfor %}
+        <div class="results-count">Найдено: <strong>{{ total.count }}</strong> сообщений</div>
+        <div class="card" style="padding:0;">
+            <div class="table-wrap">
+                <table>
+                    <thead>
                         <tr>
-                            <td>{{ result['table'] }}</td>
-                            <td class="clickable-id" data-id="{{ row[0] }}">
-                                <a href="/details?id={{ row[0] }}&my_table={{ result['table'] }}" target="_blank">{{ row[0] }}</a>
-                            </td>
-                            <td>{{ row[4] }}</td> <!-- Message Text -->
-                            <td>{{ row[5] }}</td> <!-- Message Date -->
+                            <th>Таблица</th>
+                            <th>ID</th>
+                            <th>Сообщение</th>
+                            <th>Дата</th>
                         </tr>
-                    {% endfor %}
-                {% endfor %}
-            </tbody>
-        </table>
-    {% else %}
-        <p style="text-align: center; color: #f44336;">No results found for "{{ search_text }}"</p>
+                    </thead>
+                    <tbody>
+                        {% for result in search_results %}
+                            {% for row in result['results'] %}
+                                <tr>
+                                    <td><span class="tbl-tag">{{ result['table'] }}</span></td>
+                                    <td>
+                                        <a class="id-link" href="/details?id={{ row[0] }}&my_table={{ result['table'] }}" target="_blank">#{{ row[0] }}</a>
+                                    </td>
+                                    <td><div class="msg-text">{{ row[4] }}</div></td>
+                                    <td class="date-cell">{{ row[5] }}</td>
+                                </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% elif search_text %}
+        <div class="card">
+            <div class="empty-state">
+                <span class="icon">🔎</span>
+                По запросу <strong>«{{ search_text }}»</strong> ничего не найдено
+            </div>
+        </div>
     {% endif %}
+</div>
 </body>
 </html>

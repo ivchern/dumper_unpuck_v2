@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard</title>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #1e1e24;
+            --text-color: #e0e0e0;
+            --card-bg: #2b2b36;
+            --accent-color: #ff9800;
+            --accent-hover: #e68900;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .nav-links {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #333;
+        }
+
+        .nav-links a {
+            color: #4caf50;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1em;
+            transition: color 0.2s;
+        }
+        .nav-links a:hover {
+            color: #81c784;
+        }
+
+        .nav-links a.active {
+            color: var(--accent-color);
+        }
+
+        .header-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        select {
+            padding: 10px 15px;
+            background-color: var(--card-bg);
+            color: white;
+            border: 1px solid #444;
+            border-radius: 5px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .counters {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .counter-card {
+            flex: 1;
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        .counter-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .counter-card h3 {
+            margin: 0 0 10px 0;
+            color: #888;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+
+        .counter-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .chart-box {
+            width: 100%;
+            height: 400px;
+        }
+
+        #bubbles-chart-container {
+            width: 100%;
+            height: 500px;
+            grid-column: 1 / -1;
+        }
+
+        .loading {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(30, 30, 36, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-size: 24px;
+            color: var(--accent-color);
+            display: none;
+        }
+
+        .loading.active {
+            display: flex;
+        }
+
+        /* NLP Button Styling */
+        .btn-nlp {
+            background: linear-gradient(135deg, #ff9800, #f44336);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+            transition: all 0.3s ease;
+        }
+        .btn-nlp:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(244, 67, 54, 0.5);
+        }
+        .btn-nlp:disabled {
+            background: #444;
+            color: #888;
+            box-shadow: none;
+            transform: none;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/search_page">Базовый поиск</a>
+        <a href="/search_page_fts">Умный поиск (FTS)</a>
+        <a href="/favorites">Избранное</a>
+        <a href="/analytics" class="active">Аналитика 📊</a>
+    </div>
+
+    <div class="header-controls">
+        <h1>Дашборд Архивов
+            {% if chat_id %}
+            <span id="chat-filter-badge" style="font-size: 14px; background: #9c27b0; color: white; padding: 4px 10px; border-radius: 12px; vertical-align: middle; margin-left: 10px; cursor: pointer; border: 1px solid #e1bee7;" onclick="loadAnalytics(true)" title="Сбросить фильтр диалога">
+                Фильтр по Диалогу: {{ chat_id }} ✖
+            </span>
+            {% endif %}
+        </h1>
+        
+        <!-- Настройки NLP -->
+        <div style="background-color: var(--card-bg); padding: 10px 15px; border-radius: 8px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #bbb; font-size: 13px;">⚙️ Режим Нейросети:</label>
+                <select id="nlpMode" style="padding: 5px; font-size: 14px;">
+                    <option value="mixed">Сбалансированный (Смешанный)</option>
+                    <option value="phrases">Развернутые Фразы (2-3 слова)</option>
+                    <option value="entities">Только Имена/Организации/Места</option>
+                    <option value="nouns">Только одиночные слова</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #bbb; font-size: 13px;">Объем:</label>
+                <input type="number" id="nlpLimit" value="250" min="10" max="1000" style="width: 70px; padding: 5px; background-color: var(--card-bg); color: white; border: 1px solid #444; border-radius: 4px; font-size: 14px;">
+            </div>
+        </div>
+
+        <div>
+            <select id="tableSelector" onchange="loadAnalytics(true)">
+                {% for table in table_list %}
+                <option value="{{ table }}" {% if table == preselected %}selected{% endif %}>{{ table }}</option>
+                {% endfor %}
+                <option value="all">🌐 Все таблицы архива (ВНИМАНИЕ: может быть долго)</option>
+            </select>
+        </div>
+        <input type="hidden" id="globalChatId" value="{{ chat_id }}">
+    </div>
+
+    <!-- Alert about specific chat -->
+    {% if chat_id %}
+    <div style="background-color: #3f51b5; color: white; padding: 10px; border-radius: 5px; margin-bottom: 20px; text-align: center;">
+        🔍 Показана аналитика только для конкретного чата: <strong>{{ chat_id }}</strong>
+    </div>
+    {% endif %}
+
+    <div class="counters">
+        <div class="counter-card">
+            <h3>Сообщений</h3>
+            <div class="value" id="val-msgs">0</div>
+        </div>
+        <div class="counter-card">
+            <h3>С медиафайлами</h3>
+            <div class="value" id="val-files">0</div>
+        </div>
+        <div class="counter-card">
+            <h3>Активных диалогов</h3>
+            <div class="value" id="val-chats">0</div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <!-- Столбчатая диаграмма топ чатов -->
+        <div class="chart-container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #444; padding-bottom: 15px;">
+                <h3 style="margin: 0; color: #eee;">Топ 20 Диалогов</h3>
+                <button id="btn-batch-nlp" class="btn-nlp" onclick="generateBatchThemes()">
+                    Расшифровать смыслы (NLP) 🧠
+                </button>
+            </div>
+            <div id="bar-chart" class="chart-box" style="height: 650px;"></div>
+        </div>
+        
+        <!-- Правая колонка: Круговая диаграмма и Динамика Общения -->
+        <div class="chart-container" style="display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 15px;">
+                <h3 id="authors-title" style="margin: 0; color: #aaa;">Топ Авторов</h3>
+                <button id="btn-toggle-dynamics" class="btn-nlp" style="display: none; padding: 4px 10px; font-size: 11px;" onclick="toggleDynamicsView()">
+                    Смотреть динамику 🔄
+                </button>
+            </div>
+            
+            <div id="pie-chart-block" style="flex: 1;">
+                <div id="pie-chart" class="chart-box" style="height: 500px; width: 100%;"></div>
+                <div style="text-align: center; font-size: 11px; color: #888; margin-top: 10px;">(Клик по графику — переключение на аналитику динамики)</div>
+            </div>
+
+            <div id="dynamics-block" style="display: none; flex-direction: column; flex: 1;">
+                <h4 style="text-align: center; color: #eee; margin: 0 0 10px 0; font-size: 14px;">Кто начинает первым?</h4>
+                <div id="initiators-chart" style="width: 100%; height: 260px;"></div>
+                
+                <h4 style="text-align: center; color: #eee; margin: 20px 0 10px 0; font-size: 14px;">Скорость ответа</h4>
+                <div id="response-time-chart" style="width: 100%; height: 260px;"></div>
+            </div>
+        </div>
+
+        <!-- Облако Слов -->
+        <div class="chart-container" id="wordcloud-container" style="grid-column: 1 / -1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 15px; margin-bottom: 20px;">
+                <h3 style="margin: 0; color: #eee;">Глобальный Анализ Тем (Natasha NLP)</h3>
+            </div>
+            
+            <div id="wordcloud-setup" style="text-align: center; padding: 50px;">
+                <p style="color: #aaa; margin-bottom: 20px;">Сгенерировать глубокую аналитику смыслов для выбранных диалогов?</p>
+                <button onclick="generateNatashaThemes()" style="padding: 10px 20px; background-color: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px;">
+                    Сгенерировать Темы
+                </button>
+            </div>
+            
+            <div id="wordcloud-loader" style="display: none; text-align: center; padding: 50px; color: #4bcffa;">
+                Обработка текстов нейросетью... ⚙️
+            </div>
+
+            <div id="wordcloud-chart" style="width: 100%; height: 400px; display: none;"></div>
+        </div>
+
+        <!-- Граф пузырьков / Диалогов -->
+        <div class="chart-container" style="grid-column: 1 / -1;">
+            <h3 style="margin-top: 0; color: #aaa;">Плотность Диалогов (Bubble Network)</h3>
+            <div id="bubbles-chart" style="width: 100%; height: 500px;"></div>
+        </div>
+
+        <!-- Семантическая паутина (Network Graph) -->
+        <div class="chart-container" id="network-container" style="grid-column: 1 / -1; display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 15px; margin-bottom: 20px;">
+                <h3 style="margin: 0; color: #eee;">🕸️ Семантическая Паутина (Диалоги ↔ Смыслы)</h3>
+                <span style="color: #888; font-size: 13px;">Перетаскивайте узлы мышкой • Скролл = зум • Клик по теме = поиск</span>
+            </div>
+            <div id="network-chart" style="width: 100%; height: 700px;"></div>
+        </div>
+    </div>
+
+    <div class="loading" id="loader">Анализируем данные... ⚙️</div>
+
+    <script>
+        // Инициализация графиков ECharts с темной темой
+        const barChart = echarts.init(document.getElementById('bar-chart'), 'dark');
+        const pieChart = echarts.init(document.getElementById('pie-chart'), 'dark');
+        const bubbleChart = echarts.init(document.getElementById('bubbles-chart'), 'dark');
+        const wordCloudChart = echarts.init(document.getElementById('wordcloud-chart'), 'dark');
+        const initiatorsChart = echarts.init(document.getElementById('initiators-chart'), 'dark');
+        const responseChart = echarts.init(document.getElementById('response-time-chart'), 'dark');
+
+        // Адаптивность при изменении размера окна
+        window.addEventListener('resize', function() {
+            barChart.resize();
+            pieChart.resize();
+            bubbleChart.resize();
+            wordCloudChart.resize();
+            initiatorsChart.resize();
+            responseChart.resize();
+        });
+
+        let networkChartObj = null;
+
+        function getRawChatId(displayName) {
+            if (!window.currentTopChats) return displayName;
+            // The display_name is exactly the string presented on charts
+            const chat = window.currentTopChats.find(c => String(c.display_name || c.chat_id) === String(displayName) || String(c.chat_id) === String(displayName));
+            return chat ? chat.chat_id : displayName;
+        }
+
+        function renderNetworkChart() {
+            if(!window.currentTopChats) return;
+            const chatThemeData = window.currentTopChats.filter(c => c.themes && c.themes.length > 0);
+            if(chatThemeData.length === 0) return;
+
+            document.getElementById('network-container').style.display = 'block';
+            
+            if (!networkChartObj) {
+                networkChartObj = echarts.init(document.getElementById('network-chart'));
+                window.addEventListener('resize', () => networkChartObj.resize());
+                
+                // Add jump to search feature on graph nodes
+                networkChartObj.on('click', function(params) {
+                    if (params.data && params.data.category === 0) { // Chat
+                        document.getElementById('wordcloud-setup').scrollIntoView({behavior: "smooth"});
+                        const rawId = getRawChatId(params.name);
+                        document.getElementById('globalChatId').value = rawId; 
+                        generateNatashaThemes(rawId);
+                    } else if (params.data && params.data.category === 1) { // Theme
+                        goToFtsSearch({ search_text: params.name });
+                    }
+                });
+            }
+
+            const nodes = [];
+            const links = [];
+            const themeCounts = {};
+
+            chatThemeData.forEach(c => {
+                const rawIdObj = c.chat_id;
+                const chatIdStr = String(rawIdObj);
+                const displayStr = c.display_name ? String(c.display_name) : chatIdStr;
+                const chatIdClean = displayStr.length > 25 ? displayStr.substring(0,25)+'...' : displayStr;
+                nodes.push({
+                    id: 'chat_' + chatIdStr,
+                    name: displayStr, 
+                    category: 0,
+                    symbolSize: Math.max(25, Math.min(70, 20 + c.messages / 150)), 
+                    itemStyle: { color: '#9c27b0', borderColor: '#e1bee7', borderWidth: 2 },
+                    label: { show: true, formatter: chatIdClean, fontSize: 12, color: '#fff', position: 'top' }
+                });
+                
+                c.themes.forEach(t => {
+                    if(!themeCounts[t]) themeCounts[t] = 0;
+                    themeCounts[t]++;
+                    links.push({
+                        source: 'chat_' + chatIdStr,
+                        target: 'theme_' + t,
+                        lineStyle: { width: 1.5, curveness: 0.1 }
+                    });
+                });
+            });
+            
+            Object.keys(themeCounts).forEach(t => {
+                nodes.push({
+                    id: 'theme_' + t,
+                    name: t,
+                    category: 1,
+                    symbolSize: Math.max(15, 10 + themeCounts[t] * 6),
+                    itemStyle: { color: '#ff9800', borderColor: '#ffe0b2', borderWidth: 1 },
+                    label: { show: true, fontSize: 12, color: '#ffb74d', position: 'bottom' }
+                });
+            });
+            
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: {
+                    formatter: function(params) {
+                        if (params.dataType === 'node') {
+                            if (params.data.category === 0) return `<b>Диалог:</b> ${params.data.name}<br><span style="font-size:10px;color:#aaa;">Клик = Анализ Диалога</span>`;
+                            return `<b>Тема:</b> ${params.data.name} (Встречается в ${themeCounts[params.data.name]} чатах)<br><span style="font-size:10px;color:#aaa;">Клик = Поиск сообщений</span>`;
+                        }
+                    }
+                },
+                legend: [{ data: ['Диалоги', 'Темы'], textStyle: {color: '#ccc'}, selectedMode: false }],
+                series: [{
+                    type: 'graph',
+                    layout: 'force',
+                    data: nodes,
+                    links: links,
+                    categories: [{name: 'Диалоги'}, {name: 'Темы'}],
+                    roam: true,
+                    label: { show: true },
+                    force: { repulsion: 400, edgeLength: [50, 150], gravity: 0.15 },
+                    lineStyle: { color: 'source', opacity: 0.4 }
+                }]
+            };
+            networkChartObj.setOption(option, true);
+            // Smoothly scroll to the net graph after generation
+            setTimeout(() => {
+                document.getElementById('network-container').scrollIntoView({behavior: "smooth", block: "start"});
+            }, 500);
+        }
+
+        function formatNumber(num) {
+            return num.toString().replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1 ');
+        }
+
+        function loadAnalytics(clearFilter = false) {
+            const table = document.getElementById('tableSelector').value;
+            let chatIdEl = document.getElementById('globalChatId');
+            
+            if (clearFilter) {
+                chatIdEl.value = "";
+                const badge = document.getElementById('chat-filter-badge');
+                if (badge) badge.style.display = 'none';
+                
+                // Clear from URL to prevent it coming back on F5
+                const url = new URL(window.location);
+                url.searchParams.delete('chat_id');
+                window.history.pushState({}, '', url);
+            }
+            
+            const chatId = chatIdEl.value;
+            
+            // Reset Wordcloud UI when loading new table
+            document.getElementById('wordcloud-setup').style.display = 'block';
+            document.getElementById('wordcloud-loader').style.display = 'none';
+            document.getElementById('wordcloud-chart').style.display = 'none';
+
+            document.getElementById('loader').classList.add('active');
+
+            fetch('/api/analytics_data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table_name: table, chat_id: chatId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('loader').classList.remove('active');
+                
+                // Store globally so toggleDynamicsView can access top_authors
+                window.currentAnalyticsData = data;
+                
+                // Counters
+                document.getElementById('val-msgs').innerText = formatNumber(data.total_messages);
+                document.getElementById('val-files').innerText = formatNumber(data.total_files);
+                document.getElementById('val-chats').innerText = formatNumber(data.top_chats ? data.top_chats.length : 0);
+
+                window.currentTopChats = data.top_chats;
+
+                renderBarChart(window.currentTopChats);
+                renderPieChart(data.top_authors);
+                renderBubbleChart(data.top_chats);
+                
+                // Always show dynamics button if we have authors to analyze
+                if (data.top_authors && data.top_authors.length > 0) {
+                    document.getElementById('btn-toggle-dynamics').style.display = 'block';
+                } else {
+                    document.getElementById('btn-toggle-dynamics').style.display = 'none';
+                }
+                
+                // Reset view state
+                document.getElementById('dynamics-block').style.display = 'none';
+                document.getElementById('pie-chart-block').style.display = 'block';
+                document.getElementById('authors-title').innerText = "Топ Авторов";
+                isDynamicsView = false;
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('loader').classList.remove('active');
+                alert('Ошибка загрузки данных');
+            });
+        }
+
+        function getNLPSettings() {
+            return {
+                mode: document.getElementById('nlpMode').value,
+                limit: parseInt(document.getElementById('nlpLimit').value, 10) || 250
+            };
+        }
+
+        function generateNatashaThemes(overrideChatId) {
+            document.getElementById('wordcloud-setup').style.display = 'none';
+            document.getElementById('wordcloud-loader').style.display = 'block';
+            document.getElementById('wordcloud-chart').style.display = 'none';
+            
+            const table = document.getElementById('tableSelector').value;
+            const chatId = overrideChatId || document.getElementById('globalChatId').value;
+            const nlp = getNLPSettings();
+
+            fetch('/api/natasha_themes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table_name: table, chat_id: chatId, mode: nlp.mode, limit: nlp.limit })
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('wordcloud-loader').style.display = 'none';
+                document.getElementById('wordcloud-chart').style.display = 'block';
+                
+                wordCloudChart.resize(); // force redraw
+                renderWordCloud(data.top_words);
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('wordcloud-setup').style.display = 'block';
+                document.getElementById('wordcloud-loader').style.display = 'none';
+                alert('Ошибка при генерации тем');
+            });
+        }
+
+        function generateBatchThemes() {
+            const table = document.getElementById('tableSelector').value;
+            if(!window.currentTopChats || window.currentTopChats.length === 0) return;
+            
+            const btn = document.getElementById('btn-batch-nlp');
+            btn.innerHTML = "Нейросеть думает... ⚙️";
+            btn.disabled = true;
+
+            const chatIds = window.currentTopChats.map(c => c.chat_id);
+            const nlp = getNLPSettings();
+
+            // 5 min timeout for large batch
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 300000);
+
+            fetch('/api/natasha_themes_batch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ table_name: table, chats: chatIds, mode: nlp.mode }),
+                signal: controller.signal
+            })
+            .then(res => {
+                clearTimeout(timeoutId);
+                if (!res.ok) throw new Error('Server error: ' + res.status);
+                return res.json();
+            })
+            .then(data => {
+                btn.innerHTML = "Пересчитать смыслы 🔄";
+                btn.disabled = false;
+                // Enrich current topChats with themes (match both numeric and string keys)
+                window.currentTopChats.forEach(c => {
+                    const themes = data.chat_themes[c.chat_id] || data.chat_themes[String(c.chat_id)];
+                    if(themes) {
+                        c.themes = themes;
+                    }
+                });
+                renderBarChart(window.currentTopChats); // re-render
+                renderNetworkChart(); // RENDER GRAPH!
+            })
+            .catch(err => {
+                clearTimeout(timeoutId);
+                console.error('Batch NLP error:', err);
+                btn.innerHTML = "Повторить анализ 🔄";
+                btn.disabled = false;
+            });
+        }
+
+        function renderBarChart(topChats) {
+            const categories = topChats.map(c => c.display_name || c.chat_id);
+            const msgData = topChats.map(c => c.messages);
+            const fileData = topChats.map(c => c.files);
+            
+            const themeMap = {};
+            topChats.forEach(c => themeMap[c.display_name || c.chat_id] = c.themes || []);
+
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { 
+                    trigger: 'axis', 
+                    axisPointer: { type: 'shadow' },
+                    formatter: function(params) {
+                        let res = params[0].name + '<br/>';
+                        params.forEach(p => res += p.marker + p.seriesName + ': ' + p.value + '<br/>');
+                        const tms = themeMap[params[0].name];
+                        if (tms && tms.length > 0) {
+                            res += '<hr style="border-color:#555;margin:5px 0;"><b>Темы:</b> ' + tms.join(', ');
+                        }
+                        res += '<br/><span style="color:#888;font-size:10px;">Двойной клик - умный поиск</span>';
+                        res += '<br/><span style="color:#888;font-size:10px;">Один клик - сгенерировать Облако Тем</span>';
+                        return res;
+                    }
+                },
+                legend: { data: ['Сообщения', 'Вложения'], textStyle: { color: '#ccc' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'value' },
+                yAxis: { 
+                    type: 'category', 
+                    data: categories.reverse(),
+                    axisTick: { show: false },
+                    axisLabel: {
+                        interval: 0,
+                        margin: 10,
+                        formatter: function (value) {
+                            let valStr = String(value);
+                            let text = '{chatName|' + (valStr.length > 20 ? valStr.substring(0, 20) + '...' : valStr) + '}';
+                            const tms = themeMap[value] || themeMap[valStr] || themeMap[Number(value)];
+                            if(tms && tms.length > 0) {
+                                text += '\n{themes|🏷️ ' + tms.slice(0,3).join(', '); // show top 3 on axis max
+                                if(tms.length > 3) text += '...';
+                                text += '}';
+                            }
+                            return text;
+                        },
+                        rich: {
+                            chatName: {
+                                color: '#eee',
+                                fontSize: 13,
+                                fontWeight: 'bold',
+                                align: 'right',
+                                padding: [0, 0, 4, 0]
+                            },
+                            themes: { 
+                                color: '#ffa726', 
+                                fontSize: 11, 
+                                backgroundColor: 'rgba(255, 152, 0, 0.15)',
+                                padding: [3, 6, 3, 6],
+                                borderRadius: 4,
+                                align: 'right'
+                            }
+                        }
+                    }
+                }, // Reverse for top-down display
+                series: [
+                    {
+                        name: 'Сообщения',
+                        type: 'bar',
+                        stack: 'total',
+                        label: { show: true },
+                        emphasis: { focus: 'series' },
+                        data: msgData.reverse(),
+                        itemStyle: { color: '#4caf50' }
+                    },
+                    {
+                        name: 'Вложения',
+                        type: 'bar',
+                        stack: 'total',
+                        label: { show: true, position: 'inside' },
+                        emphasis: { focus: 'series' },
+                        data: fileData.reverse(),
+                        itemStyle: { color: '#ff9800' }
+                    }
+                ]
+            };
+            barChart.setOption(option);
+        }
+
+        let isDynamicsView = false;
+        let lastSelectedAuthor = null;
+
+        function toggleDynamicsView(authorName = null) {
+            // If authorName is provided, we definitely want to see dynamics for that author
+            if (authorName) {
+                lastSelectedAuthor = authorName;
+                isDynamicsView = true;
+            } else {
+                // Manual toggle via button
+                isDynamicsView = !isDynamicsView;
+            }
+
+            if (isDynamicsView) {
+                document.getElementById('pie-chart-block').style.display = 'none';
+                document.getElementById('dynamics-block').style.display = 'flex';
+                document.getElementById('authors-title').innerText = "Загрузка динамики...";
+                document.getElementById('btn-toggle-dynamics').innerText = "К Топ Авторам ↩️";
+                
+                // Fetch specific dynamics for author
+                const tableName = document.getElementById('tableSelector').value;
+                const authorToFetch = lastSelectedAuthor || (window.currentAnalyticsData?.top_authors?.[0]?.author_name);
+                
+                if (authorToFetch) {
+                    fetch('/api/dialog_dynamics', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ table_name: tableName, author_name: authorToFetch })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.error) {
+                            document.getElementById('authors-title').innerText = "Динамика (Чат не найден)";
+                            return;
+                        }
+                        document.getElementById('authors-title').innerText = "Динамика: " + (data.chat_name.length > 25 ? data.chat_name.substring(0, 25) + "..." : data.chat_name);
+                        renderDynamicsCharts(data.initiators, data.avg_response_time);
+                        initiatorsChart.resize();
+                        responseChart.resize();
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        document.getElementById('authors-title').innerText = "Ошибка загрузки";
+                    });
+                }
+            } else {
+                document.getElementById('dynamics-block').style.display = 'none';
+                document.getElementById('pie-chart-block').style.display = 'block';
+                document.getElementById('authors-title').innerText = "Топ Авторов";
+                document.getElementById('btn-toggle-dynamics').innerText = "Смотреть динамику 🔄";
+            }
+        }
+
+        function renderPieChart(topAuthors) {
+            const pieData = topAuthors.map(a => ({ name: a.author_name, value: a.messages }));
+            
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'item' },
+                series: [
+                    {
+                        name: 'Сообщения',
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: {
+                            borderRadius: 10,
+                            borderColor: '#2b2b36',
+                            borderWidth: 2
+                        },
+                        label: { show: false, position: 'center' },
+                        emphasis: {
+                            label: { show: true, fontSize: 16, fontWeight: 'bold' }
+                        },
+                        labelLine: { show: false },
+                        data: pieData
+                    }
+                ]
+            };
+            pieChart.setOption(option);
+        }
+
+        function renderDynamicsCharts(initatorsData, responseData) {
+            if (!initatorsData || !responseData) return;
+            
+            const initSorted = Object.entries(initatorsData)
+                .sort((a,b) => b[1] - a[1])
+                .slice(0, 15);
+                
+            if (initSorted.length === 0) {
+                initiatorsChart.setOption({ title: { text: '\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445', left: 'center', top: 'center', textStyle: { color: '#888' } }, series: [] });
+            } else {
+                initiatorsChart.setOption({
+                    backgroundColor: 'transparent',
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'value' },
+                    yAxis: { type: 'category', data: initSorted.map(item => (item[0].length > 15 ? item[0].substring(0, 15)+'...' : item[0])).reverse() },
+                    series: [{ name: '\u0418\u043d\u0438\u0446\u0438\u0430\u0446\u0438\u0439', type: 'bar', data: initSorted.map(item => item[1]).reverse(), itemStyle: { color: '#e91e63', borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right' } }]
+                });
+            }
+            
+            const respSorted = Object.entries(responseData)
+                .filter(a => a[1] > 0.1)
+                .sort((a,b) => a[1] - b[1])
+                .slice(0, 15);
+                
+            if (respSorted.length === 0) {
+                responseChart.setOption({ title: { text: '\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043e\u0447\u043d\u043e \u0434\u0430\u043d\u043d\u044b\u0445', left: 'center', top: 'center', textStyle: { color: '#888' } }, series: [] });
+            } else {
+                responseChart.setOption({
+                    backgroundColor: 'transparent',
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'value', name: '\u041c\u0438\u043d.' },
+                    yAxis: { type: 'category', data: respSorted.map(item => (item[0].length > 15 ? item[0].substring(0, 15)+'...' : item[0])).reverse() },
+                    series: [{ name: '\u041c\u0438\u043d\u0443\u0442 \u043d\u0430 \u043e\u0442\u0432\u0435\u0442', type: 'bar', data: respSorted.map(item => item[1]).reverse(), itemStyle: { color: '#03a9f4', borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', formatter: '{c} \u043c' } }]
+                });
+            }
+        }
+
+
+
+        function renderBubbleChart(chats) {
+            // ECharts Graph implementation for bubbles
+            const nodes = chats.map((c, i) => {
+                // Generate a random position just for visual spread
+                const x = Math.cos(i) * (chats.length - i) * 10;
+                const y = Math.sin(i) * (chats.length - i) * 10;
+                // Calculate symbol size relative to max
+                const maxMsgs = chats[0].messages;
+                const minRadius = 20;
+                const maxRadius = 100;
+                const radius = minRadius + (Math.sqrt(c.messages) / Math.sqrt(maxMsgs)) * (maxRadius - minRadius);
+                
+                return {
+                    name: c.display_name ? String(c.display_name) : String(c.chat_id),
+                    value: c.messages,
+                    x: x,
+                    y: y,
+                    symbolSize: radius,
+                    label: {
+                        show: radius > 30, // only show texts on big bubbles
+                        formatter: function(params) {
+                           return params.name.length > 25 ? params.name.substring(0, 25)+'...' : params.name;
+                        }
+                    },
+                    itemStyle: {
+                        color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [
+                            { offset: 0, color: '#4caf50' },
+                            { offset: 1, color: '#1b5e20' }
+                        ])
+                    }
+                }
+            });
+
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: {},
+                animationDurationUpdate: 1500,
+                animationEasingUpdate: 'quinticInOut',
+                series: [
+                    {
+                        type: 'graph',
+                        layout: 'none',   // use our preset x,y for cool spread
+                        roam: true,       // zoom and pan enabled
+                        nodes: nodes,
+                        label: { position: 'inside', color: '#fff', fontSize: 12 }
+                    }
+                ]
+            };
+
+            // Alternative: If we want real circular packing, we could use series.type='sunburst' or 'treemap', 
+            // but Force Graph layout looks nice visually like a constellation of chats.
+            
+            // Let's actually use force layout to make them bounce organically
+            option.series[0].layout = 'force';
+            option.series[0].force = {
+                repulsion: 400,
+                edgeLength: 10
+            };
+            
+            bubbleChart.setOption(option);
+        }
+
+        function renderWordCloud(words) {
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { show: true },
+                series: [{
+                    type: 'wordCloud',
+                    shape: 'circle',
+                    left: 'center', top: 'center', right: 'center', bottom: 'center',
+                    width: '90%', height: '90%',
+                    sizeRange: [14, 60],
+                    rotationRange: [-45, 45],
+                    gridSize: 8,
+                    textStyle: {
+                        color: function () {
+                            // random green/orange mix theme
+                            const colors = ['#4caf50', '#81c784', '#ff9800', '#ffb74d', '#ffcc80', '#e0e0e0'];
+                            return colors[Math.floor(Math.random() * colors.length)];
+                        }
+                    },
+                    emphasis: { focus: 'self', textStyle: { textShadowBlur: 10, textShadowColor: '#333' } },
+                    data: words
+                }]
+            };
+            wordCloudChart.setOption(option);
+        }
+
+        // Кликабельность графиков
+        function goToFtsSearch(filters) {
+            const tableName = document.getElementById('tableSelector').value;
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/search_page_fts';
+            form.target = '_blank';
+
+            function addField(name, value) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value;
+                form.appendChild(input);
+            }
+
+            addField('selected_table', tableName);
+            
+            // Priority: Clicked chat > Global chat
+            const finalChatId = filters.chat_id || document.getElementById('globalChatId').value;
+            if (finalChatId && !finalChatId.startsWith("Unknown")) {
+                addField('chat_id', finalChatId);
+            }
+            if (filters.author_name && filters.author_name !== "Unknown") {
+                addField('author_name', filters.author_name);
+            }
+            if (filters.search_text) {
+                addField('search_text', filters.search_text);
+                addField('exact_match', 'on'); // Точное совпадение
+            } else {
+                addField('search_text', '');
+            }
+            addField('use_pagination', 'on');
+            addField('sort_order', 'DESC');
+
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        // Для диаграммы клик - генерация облака, двойной клик - поиск
+        barChart.on('click', function(params) {
+            if(params.name) {
+                document.getElementById('wordcloud-setup').scrollIntoView({behavior: "smooth"});
+                generateNatashaThemes(getRawChatId(params.name));
+            }
+        });
+        barChart.on('dblclick', function(params) {
+            if(params.name) goToFtsSearch({ chat_id: getRawChatId(params.name) });
+        });
+        
+        pieChart.on('click', function(params) {
+            // Flip to Dynamics on click and fetch data for specific author
+            if (document.getElementById('btn-toggle-dynamics').style.display !== 'none') {
+                toggleDynamicsView(params.name);
+            }
+        });
+        
+        bubbleChart.on('click', function(params) {
+            if(params.name) goToFtsSearch({ chat_id: getRawChatId(params.name) });
+        });
+        wordCloudChart.on('click', function(params) {
+            if(params.name) goToFtsSearch({ search_text: params.name });
+        });
+
+        // Запуск при старте
+        window.onload = loadAnalytics;
+    </script>
+</body>
+</html>

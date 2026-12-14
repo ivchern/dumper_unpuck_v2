@@ -1,113 +1,342 @@
 <!-- details.html -->
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Details</title>
+    <title>VK Archive — Диалог #{{ selected_id }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            background-color: #333;
-            color: #fff;
-            font-family: Arial, sans-serif;
-            padding: 20px;
+        :root {
+            --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7; --green: #3ecf8e; --orange: #f59e42; --red: #f05c6e; --yellow: #f5c842;
+            --text: #e8eaf0; --muted: #7a8499; --radius: 12px; --shadow: 0 8px 32px rgba(0,0,0,0.45);
         }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        nav {
+            background: rgba(22,27,39,0.92); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border); padding: 0 32px;
+            display: flex; align-items: center; gap: 4px;
+            position: sticky; top: 0; z-index: 100; height: 58px;
+        }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; margin-right: 24px; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link { padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.18s; white-space: nowrap; }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--accent); background: rgba(79,142,247,0.12); }
 
-        .message {
-            background-color: #555;
-            border-radius: 10px;
-            padding: 10px;
-            margin-bottom: 20px;
-        }
+        .layout { display: flex; gap: 0; min-height: calc(100vh - 58px); }
 
-        .author-date {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
+        /* SIDEBAR */
+        .sidebar {
+            width: 280px; flex-shrink: 0;
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            padding: 24px 18px;
+            position: sticky; top: 58px;
+            height: calc(100vh - 58px);
+            overflow-y: auto;
         }
+        .sidebar-title { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; }
 
-        .message-text {
-            margin-bottom: 10px;
+        /* Attachments panel */
+        .attach-panel { margin-bottom: 24px; }
+        .attach-desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+        .author-checks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+        .author-check-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 10px; background: var(--bg3); border: 1px solid var(--border);
+            border-radius: 8px; cursor: pointer; transition: border 0.15s;
         }
+        .author-check-item:hover { border-color: rgba(245,158,66,0.4); }
+        .author-check-item input { accent-color: var(--orange); width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; }
+        .author-check-item label { font-size: 0.83rem; cursor: pointer; flex: 1; line-height: 1.3; }
+        .btn-attach {
+            width: 100%; padding: 10px; border: none; border-radius: 8px;
+            background: var(--orange); color: #fff;
+            font-family: 'Inter',sans-serif; font-size: 0.85rem; font-weight: 600;
+            cursor: pointer; transition: background 0.18s, transform 0.18s;
+        }
+        .btn-attach:hover { background: #e08a2a; transform: translateY(-1px); }
 
-        .attachment-links {
-            display: flex;
-            flex-wrap: wrap;
+        /* Nav buttons */
+        .nav-btns { display: flex; flex-direction: column; gap: 8px; }
+        .btn-nav {
+            width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px;
+            background: var(--bg3); color: var(--text);
+            font-family: 'Inter',sans-serif; font-size: 0.83rem; font-weight: 500;
+            cursor: pointer; transition: all 0.18s; text-align: center;
         }
+        .btn-nav:hover { border-color: var(--accent); color: var(--accent); }
+        .analytics-link {
+            display: block; width: 100%; padding: 10px 14px;
+            border: 1px solid rgba(79,142,247,0.3); border-radius: 8px;
+            background: rgba(79,142,247,0.07); color: var(--accent);
+            text-decoration: none; font-size: 0.83rem; font-weight: 600;
+            text-align: center; transition: all 0.18s;
+        }
+        .analytics-link:hover { background: rgba(79,142,247,0.15); border-color: var(--accent); }
 
-        .attachment-links img {
-            max-width: 100%;
-            border-radius: 5px;
-            margin-top: 5px;
-        }
+        /* MAIN */
+        .main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+        .page-header { margin-bottom: 20px; }
+        .page-header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.3px; }
+        .page-header .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
 
-        #loadMoreButton {
-            background-color: #4caf50;
-            color: #fff;
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 16px;
-            margin-top: 20px;
-            margin-bottom: 20px;
+        /* Messages */
+        .messages-list { display: flex; flex-direction: column; gap: 10px; }
+        .msg-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 14px 16px;
+            transition: border-color 0.15s, box-shadow 0.15s;
         }
+        .msg-card:hover { border-color: rgba(79,142,247,0.25); box-shadow: 0 2px 12px rgba(0,0,0,0.3); }
+        .msg-card.highlighted { border-left: 3px solid var(--accent); background: rgba(79,142,247,0.04); }
+        .msg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .msg-author { font-weight: 600; font-size: 0.88rem; color: var(--orange); }
+        .msg-meta { display: flex; align-items: center; gap: 10px; }
+        .msg-date { color: var(--muted); font-size: 0.78rem; }
+        .fav-btn {
+            background: none; border: none; cursor: pointer;
+            font-size: 1.1rem; color: var(--muted); padding: 2px 4px;
+            border-radius: 4px; transition: all 0.15s; line-height: 1;
+        }
+        .fav-btn:hover { color: var(--yellow); background: rgba(245,200,66,0.1); }
+        .fav-btn.active { color: var(--yellow); }
+        .msg-text { font-size: 0.88rem; line-height: 1.65; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+        .msg-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .msg-attachments img {
+            width: 180px; height: 180px;
+            border-radius: 10px; object-fit: cover; cursor: pointer;
+            transition: transform 0.18s, box-shadow 0.18s; border: 2px solid transparent;
+        }
+        .msg-attachments img:hover { transform: scale(1.04); box-shadow: 0 6px 24px rgba(0,0,0,0.6); border-color: var(--accent); }
 
-        #loadMoreButton:hover {
-            background-color: #45a049;
+        /* Lightbox */
+        .lightbox {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.92); backdrop-filter: blur(10px);
+            align-items: center; justify-content: center;
         }
+        .lightbox.open { display: flex; animation: lbFadeIn 0.2s ease-out; }
+        @keyframes lbFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .lb-inner { position: relative; display: flex; align-items: center; justify-content: center; }
+        .lb-img { max-width: 88vw; max-height: 88vh; border-radius: 10px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.7); animation: lbImgIn 0.18s ease-out; }
+        @keyframes lbImgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .lb-close {
+            position: fixed; top: 18px; right: 22px;
+            width: 42px; height: 42px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.2rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000;
+        }
+        .lb-close:hover { background: rgba(255,255,255,0.22); }
+        .lb-nav {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 48px; height: 48px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.5rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000; user-select: none;
+        }
+        .lb-nav:hover { background: rgba(255,255,255,0.22); }
+        .lb-prev { left: -64px; }
+        .lb-next { right: -64px; }
+        .lb-nav.hidden { opacity: 0; pointer-events: none; }
+        .lb-caption { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.55); font-size: 0.82rem; font-family: 'Inter',sans-serif; }
     </style>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             const urlParams = new URLSearchParams(window.location.search);
             const selectedId = urlParams.get('id');
             const my_table = urlParams.get('my_table');
+
+            // Scroll to selected message
             if (selectedId) {
-                const targetElement = document.getElementById(`row-${selectedId}`);
-                if (targetElement) {
-                    targetElement.scrollIntoView();
-                }
+                const el = document.getElementById(`row-${selectedId}`);
+                if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('highlighted'); }
             }
-            const loadMoreBeforeButton = document.getElementById("loadMoreBeforeButton");
-            if (loadMoreBeforeButton) {
-                loadMoreBeforeButton.addEventListener("click", function() {
-                    const newId = parseInt(selectedId) - 200;
-                    window.location.replace(`/details?id=${newId}&my_table=${my_table}`);
+
+            // Nav buttons
+            document.getElementById("loadMoreBeforeButton")?.addEventListener("click", function() {
+                window.location.replace(`/details?id=${parseInt(selectedId)-200}&my_table=${my_table}`);
+            });
+            document.getElementById("loadMoreAfterButton")?.addEventListener("click", function() {
+                window.location.replace(`/details?id=${parseInt(selectedId)+200}&my_table=${my_table}`);
+            });
+
+            // Favorites
+            document.querySelectorAll(".fav-btn").forEach(btn => {
+                btn.addEventListener("click", function() {
+                    fetch('/toggle_favorite', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ table_name: my_table, message_id: this.getAttribute("data-id") })
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            this.classList.toggle("active", data.status === 'added');
+                            this.textContent = data.status === 'added' ? '★' : '☆';
+                        } else { alert("Ошибка: " + data.error); }
+                    });
                 });
+            });
+
+            // Lightbox
+            let lbImages = [], lbIdx = 0;
+            function lbOpen(imgs, idx) {
+                lbImages = imgs; lbIdx = idx;
+                lbShow();
+                document.getElementById('lightbox').classList.add('open');
+                document.body.style.overflow = 'hidden';
             }
-            const loadMoreAfterButton = document.getElementById("loadMoreAfterButton");
-            if (loadMoreAfterButton) {
-                loadMoreAfterButton.addEventListener("click", function() {
-                    const newId = parseInt(selectedId) + 200;
-                    window.location.replace(`/details?id=${newId}&my_table=${my_table}`);
+            function lbClose() {
+                document.getElementById('lightbox').classList.remove('open');
+                document.body.style.overflow = '';
+            }
+            function lbShow() {
+                const img = document.getElementById('lb-img');
+                img.style.animation = 'none'; img.offsetHeight;
+                img.style.animation = 'lbImgIn 0.18s ease-out';
+                img.src = lbImages[lbIdx];
+                document.getElementById('lb-caption').textContent = (lbIdx+1) + ' / ' + lbImages.length;
+                document.getElementById('lb-prev').classList.toggle('hidden', lbIdx === 0);
+                document.getElementById('lb-next').classList.toggle('hidden', lbIdx === lbImages.length-1);
+            }
+            document.querySelectorAll('.msg-attachments img').forEach(img => {
+                img.addEventListener('click', function() {
+                    const wrap = this.closest('.msg-attachments');
+                    const imgs = Array.from(wrap.querySelectorAll('img')).map(i => i.src);
+                    lbOpen(imgs, imgs.indexOf(this.src));
                 });
-            }
+            });
+            document.getElementById('lb-close').addEventListener('click', lbClose);
+            document.getElementById('lightbox').addEventListener('click', function(e) { if (e.target === this) lbClose(); });
+            document.getElementById('lb-prev').addEventListener('click', function(e) { e.stopPropagation(); if (lbIdx > 0) { lbIdx--; lbShow(); } });
+            document.getElementById('lb-next').addEventListener('click', function(e) { e.stopPropagation(); if (lbIdx < lbImages.length-1) { lbIdx++; lbShow(); } });
+            document.addEventListener('keydown', function(e) {
+                if (!document.getElementById('lightbox').classList.contains('open')) return;
+                if (e.key === 'Escape') lbClose();
+                if (e.key === 'ArrowLeft' && lbIdx > 0) { lbIdx--; lbShow(); }
+                if (e.key === 'ArrowRight' && lbIdx < lbImages.length-1) { lbIdx++; lbShow(); }
+            });
         });
     </script>
 </head>
 <body>
-    <h1>Details for ID: {{ selected_id }}</h1>
-    <button id="loadMoreBeforeButton">Загрузить до</button>
-    {% for row in results %}
-        <div class="message" id="row-{{ row[0] }}">
-            <div class="author-date">
-                <span>{{ row[3] }}</span> <!-- author_name -->
-                <span>{{ row[6] }}</span> <!-- message_date -->
+<nav>
+    <a class="nav-brand" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link" href="/">🏠 Главная</a>
+        <a class="nav-link" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="attach-panel">
+            <div class="sidebar-title">📎 Вложения диалога</div>
+            <div class="attach-desc">Выберите участников для фильтрации вложений:</div>
+            <div class="author-checks">
+                {% for author in authors %}
+                <div class="author-check-item">
+                    <input type="checkbox" class="author-checkbox" id="author_{{ loop.index }}" value="{{ author }}" checked>
+                    <label for="author_{{ loop.index }}">{{ author }}</label>
+                </div>
+                {% endfor %}
             </div>
-            <div class="message-text">
-                {{ row[5] }} <!-- message_text -->
-            </div>
-            {% if row[7] and row[7] != '[]' %}
-                <div class="attachment-links">
+            <button id="goAttachmentsBtn" class="btn-attach">📂 Показать вложения</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+
+        <div class="sidebar-title">📨 Навигация</div>
+        <div class="nav-btns">
+            <button class="btn-nav" id="loadMoreBeforeButton">← Загрузить ранее</button>
+            <button class="btn-nav" id="loadMoreAfterButton">Загрузить позже →</button>
+            <a class="analytics-link" href="/analytics?table_name={{ table_name }}{% if chat_id %}&chat_id={{ chat_id }}{% endif %}">📊 Аналитика таблицы</a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+        <div class="page-header">
+            <h1>Диалог #{{ selected_id }}</h1>
+            <div class="subtitle">Таблица: <strong>{{ table_name }}</strong>{% if chat_id %} · Chat ID: {{ chat_id }}{% endif %}</div>
+        </div>
+
+        <div class="messages-list">
+            {% for row in results %}
+            <div class="msg-card" id="row-{{ row[0] }}">
+                <div class="msg-header">
+                    <span class="msg-author">{{ row[3] }}</span>
+                    <div class="msg-meta">
+                        <span class="msg-date">{{ row[6] }}</span>
+                        <button class="fav-btn {% if row[0] in fav_ids %}active{% endif %}" data-id="{{ row[0] }}">
+                            {% if row[0] in fav_ids %}★{% else %}☆{% endif %}
+                        </button>
+                    </div>
+                </div>
+                <div class="msg-text">{{ row[5] }}</div>
+                {% if row[7] and row[7] != '[]' %}
+                <div class="msg-attachments">
                     {% for link in row[7].strip('[]').split(', ') %}
                         {% set link = link.replace('"', '') %}
-                        <img src="{{ link }}" alt="Attachment">
+                        <img src="{{ link }}" alt="Вложение">
                     {% endfor %}
                 </div>
-            {% endif %}
+                {% endif %}
+            </div>
+            {% endfor %}
         </div>
-    {% endfor %}
-    <button id="loadMoreAfterButton">Загрузить еще</button>
+    </main>
+</div>
+
+<script>
+    document.getElementById('goAttachmentsBtn').addEventListener('click', function() {
+        const tableName = "{{ table_name }}";
+        const chatId = "{{ chat_id }}";
+        const checked = document.querySelectorAll('.author-checkbox:checked');
+        const authors = Array.from(checked).map(cb => cb.value);
+        const form = document.createElement('form');
+        form.method = 'POST'; form.action = '/search_page_fts';
+        function addField(name, value) {
+            const input = document.createElement('input');
+            input.type = 'hidden'; input.name = name; input.value = value;
+            form.appendChild(input);
+        }
+        addField('selected_table', tableName);
+        addField('chat_id', chatId);
+        addField('has_attachments', 'on');
+        addField('use_pagination', 'on');
+        addField('search_text', '');
+        addField('sort_order', 'DESC');
+        addField('author_name', authors.length === 1 ? authors[0] : (authors.length > 0 && authors.length < {{ authors|length }} ? authors[0] : ''));
+        document.body.appendChild(form); form.submit();
+    });
+</script>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lb-close">✕</button>
+    <div class="lb-inner">
+        <button class="lb-nav lb-prev" id="lb-prev">‹</button>
+        <img class="lb-img" id="lb-img" src="" alt="">
+        <button class="lb-nav lb-next" id="lb-next">›</button>
+    </div>
+    <div class="lb-caption" id="lb-caption"></div>
+</div>
 </body>
 </html>

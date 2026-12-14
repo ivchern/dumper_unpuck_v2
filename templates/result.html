@@ -1,229 +1,192 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Query Results</title>
-
+    <title>VK Archive — Результаты запроса</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Arial', sans-serif;
-            background-color: #333;
-            color: #fff;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
+        :root {
+            --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7; --green: #3ecf8e; --orange: #f59e42; --red: #f05c6e;
+            --text: #e8eaf0; --muted: #7a8499; --radius: 12px; --shadow: 0 8px 32px rgba(0,0,0,0.45);
         }
-
-        h1 {
-            color: #00ff00;
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        nav {
+            background: rgba(22,27,39,0.92); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border); padding: 0 32px;
+            display: flex; align-items: center; gap: 4px;
+            position: sticky; top: 0; z-index: 100; height: 58px;
         }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; margin-right: 24px; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link { padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.18s; white-space: nowrap; }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--accent); background: rgba(79,142,247,0.12); }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
+        .container { padding: 32px 28px 60px; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .page-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.3px; }
+
+        /* Table */
+        .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: var(--bg3); }
+        th { padding: 12px 14px; font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        td { padding: 12px 14px; font-size: 0.875rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
+        tbody tr { transition: background 0.12s; }
+        tbody tr:hover { background: rgba(255,255,255,0.025); }
+        .id-link { color: var(--green); text-decoration: none; font-weight: 600; }
+        .id-link:hover { text-decoration: underline; }
+        .chat-badge { font-size: 0.8rem; color: var(--muted); }
+        .author-cell { color: var(--orange); font-weight: 500; font-size: 0.85rem; }
+        .msg-cell { max-width: 400px; line-height: 1.55; font-size: 0.85rem; }
+        .attach-thumb {
+            max-width: 90px; max-height: 90px; object-fit: cover;
+            border-radius: 6px; margin: 2px; cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
         }
+        .attach-thumb:hover { transform: scale(1.07); box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
 
-        th, td {
-            border: 1px solid #555;
-            padding: 10px;
-            text-align: left;
-        }
-
-        th {
-            background-color: #222;
-            color: #00ff00;
-        }
-
-        td {
-            background-color: #333;
-        }
-
-        .clickable-id {
-            cursor: pointer;
-            color: #00ff00;
-        }
-
-        .clickable-id:hover {
-            text-decoration: underline;
-        }
-
-        .attachment-links img {
-            max-width: 100px;
-            max-height: 100px;
-            object-fit: cover;
-            border-radius: 5px;
-            margin-top: 5px;
-            cursor: pointer;
-        }
-
-        /* Модальное окно */
+        /* Modal */
         .modal {
-            display: none;
-            position: fixed;
-            z-index: 1;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgba(0, 0, 0, 0.8);
+            display: none; position: fixed; inset: 0; z-index: 1000;
+            background: rgba(0,0,0,0.88); backdrop-filter: blur(8px);
+            align-items: center; justify-content: center;
+            animation: fadeIn 0.2s ease-out;
         }
-
-        .modal-content {
-            margin: auto;
-            display: block;
-            max-width: 80%;
-            max-height: 80%;
+        .modal.show { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .modal-inner { position: relative; max-width: 90vw; max-height: 90vh; display: flex; align-items: center; }
+        .modal-img { max-width: 85vw; max-height: 85vh; border-radius: 10px; object-fit: contain; }
+        .modal-close {
+            position: fixed; top: 20px; right: 24px;
+            width: 40px; height: 40px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: none; color: #fff;
+            font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 1001;
         }
-
-        .close {
-            position: absolute;
-            top: 15px;
-            right: 35px;
-            color: #fff;
-            font-size: 40px;
-            font-weight: bold;
-            cursor: pointer;
+        .modal-close:hover { background: rgba(255,255,255,0.2); }
+        .modal-nav {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 44px; height: 44px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: none; color: #fff;
+            font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 1001;
         }
-
-        .close:hover,
-        .close:focus {
-            color: #bbb;
-            text-decoration: none;
-        }
-
-        /* Навигация по изображениям */
-        .prev, .next {
-            position: absolute;
-            top: 50%;
-            padding: 16px;
-            color: #fff;
-            font-size: 24px;
-            font-weight: bold;
-            cursor: pointer;
-            background-color: rgba(0, 0, 0, 0.5);
-            border: none;
-            border-radius: 50%;
-            z-index: 1;
-        }
-
-        .prev {
-            left: 10px;
-            transform: translateY(-50%);
-        }
-
-        .next {
-            right: 10px;
-            transform: translateY(-50%);
-        }
+        .modal-nav:hover { background: rgba(255,255,255,0.2); }
+        .modal-prev { left: -60px; }
+        .modal-next { right: -60px; }
+        .modal-caption { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.6); font-size: 0.82rem; }
     </style>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            const resultTable = document.querySelector('table');
-            let images = []; // Массив для хранения ссылок на изображения
-            let currentImageIndex = 0; // Индекс текущего изображения
+            let images = [];
+            let curIdx = 0;
+            const modal = document.getElementById("imgModal");
+            const modalImg = document.getElementById("modalImg");
+            const caption = document.getElementById("modalCaption");
 
-            resultTable.addEventListener('click', function(event) {
-                // Если клик по картинке
-                if (event.target.tagName === 'IMG') {
-                    const modal = document.getElementById("myModal");
-                    const modalImg = document.getElementById("img01");
-                    const captionText = document.getElementById("caption");
-                    images = []; // Очищаем массив картинок
-
-                    // Собираем все изображения для просмотра
-                    document.querySelectorAll('.attachment-links img').forEach(img => {
-                        images.push(img.src);
-                    });
-
-                    // Устанавливаем первое изображение в модальном окне
-                    currentImageIndex = images.indexOf(event.target.src);
-                    modal.style.display = "block";
-                    modalImg.src = event.target.src;
-                    captionText.innerHTML = event.target.alt;
-                }
+            document.querySelectorAll('.attach-thumb').forEach(img => {
+                img.addEventListener('click', () => {
+                    images = Array.from(document.querySelectorAll('.attach-thumb')).map(i => i.src);
+                    curIdx = images.indexOf(img.src);
+                    updateModal();
+                    modal.classList.add('show');
+                });
             });
 
-            // Функции для изменения изображения в модальном окне
-            const prevBtn = document.getElementById("prevBtn");
-            const nextBtn = document.getElementById("nextBtn");
-
-            prevBtn.addEventListener("click", function() {
-                if (currentImageIndex > 0) {
-                    currentImageIndex--;
-                    updateModalImage();
-                }
-            });
-
-            nextBtn.addEventListener("click", function() {
-                if (currentImageIndex < images.length - 1) {
-                    currentImageIndex++;
-                    updateModalImage();
-                }
-            });
-
-            // Обновление модального окна с новым изображением
-            function updateModalImage() {
-                const modalImg = document.getElementById("img01");
-                const captionText = document.getElementById("caption");
-                modalImg.src = images[currentImageIndex];
-                captionText.innerHTML = `Image ${currentImageIndex + 1} of ${images.length}`;
+            function updateModal() {
+                modalImg.src = images[curIdx];
+                caption.textContent = `${curIdx + 1} / ${images.length}`;
             }
 
-            // Закрытие модального окна
-            const closeBtn = document.getElementById("closeBtn");
-            closeBtn.addEventListener("click", function() {
-                const modal = document.getElementById("myModal");
-                modal.style.display = "none";
+            document.getElementById("closeModal").addEventListener("click", () => modal.classList.remove('show'));
+            document.getElementById("prevModal").addEventListener("click", () => { if (curIdx > 0) { curIdx--; updateModal(); } });
+            document.getElementById("nextModal").addEventListener("click", () => { if (curIdx < images.length-1) { curIdx++; updateModal(); } });
+            modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove('show'); });
+            document.addEventListener("keydown", e => {
+                if (!modal.classList.contains('show')) return;
+                if (e.key === 'Escape') modal.classList.remove('show');
+                if (e.key === 'ArrowLeft' && curIdx > 0) { curIdx--; updateModal(); }
+                if (e.key === 'ArrowRight' && curIdx < images.length-1) { curIdx++; updateModal(); }
             });
         });
     </script>
 </head>
 <body>
-    <h1>Query Results</h1>
-    <table>
-        <tr>
-            <th>ID</th>
-            <th>chat_id</th>
-            <th>user_name</th>
-            <th>message</th>
-            <th>attachments</th>
-        </tr>
-        {% for row in results %}
-        <tr>
-            {% for value in [row[0], row[1], row[3], row[5]] %}
-                {% if loop.index == 1 %}
-                    <td class="clickable-id" data-id="{{ value }}">
-                        <a href="/details?id={{ value }}&my_table={{ my_table }}" target="_blank">{{ value }}</a>
-                    </td>
-                {% else %}
-                    <td>{{ value }}</td>
-                {% endif %}
-            {% endfor %}
-            <td>
-                {% if row[7] and row[7] != '[]' %}
-                    <div class="attachment-links">
-                        {% for link in row[7].strip('[]').split(', ') %}
-                            {% set link = link.replace('"', '') %}
-                            <img src="{{ link }}" alt="Attachment">
-                        {% endfor %}
-                    </div>
-                {% endif %}
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
-
-    <!-- Модальное окно для увеличения изображения -->
-    <div id="myModal" class="modal">
-        <span id="closeBtn" class="close">&times;</span>
-        <img class="modal-content" id="img01">
-        <div id="caption"></div>
-        <!-- Кнопки навигации -->
-        <button id="prevBtn" class="prev">&#10094;</button>
-        <button id="nextBtn" class="next">&#10095;</button>
+<nav>
+    <a class="nav-brand" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link active" href="/">🏠 Главная</a>
+        <a class="nav-link" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
     </div>
+</nav>
+
+<div class="container">
+    <div class="page-header">
+        <div class="page-title">💻 Результаты SQL запроса</div>
+        <a href="/" style="color:var(--muted);text-decoration:none;font-size:0.85rem;">← Назад</a>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Chat ID</th>
+                    <th>Автор</th>
+                    <th>Сообщение</th>
+                    <th>Вложения</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in results %}
+                <tr>
+                    <td>
+                        <a class="id-link" href="/details?id={{ row[0] }}&my_table={{ my_table }}" target="_blank">#{{ row[0] }}</a>
+                    </td>
+                    <td class="chat-badge">{{ row[1] }}</td>
+                    <td class="author-cell">{{ row[3] }}</td>
+                    <td><div class="msg-cell">{{ row[5] }}</div></td>
+                    <td>
+                        {% if row[7] and row[7] != '[]' %}
+                            <div style="display:flex;flex-wrap:wrap;gap:3px;">
+                                {% for link in row[7].strip('[]').split(', ') %}
+                                    {% set link = link.replace('"', '') %}
+                                    <img src="{{ link }}" alt="Вложение" class="attach-thumb">
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <span style="color:var(--muted);font-size:0.8rem;">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Image modal -->
+<div id="imgModal" class="modal">
+    <button id="closeModal" class="modal-close">✕</button>
+    <div class="modal-inner">
+        <button id="prevModal" class="modal-nav modal-prev">‹</button>
+        <img id="modalImg" class="modal-img" src="" alt="">
+        <button id="nextModal" class="modal-nav modal-next">›</button>
+    </div>
+    <div id="modalCaption" class="modal-caption"></div>
+</div>
 </body>
 </html>

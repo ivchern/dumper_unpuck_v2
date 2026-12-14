@@ -4,6 +4,7 @@ import os
 import glob
 import sqlite3
 import json
+from datetime import datetime
 from tqdm import tqdm
 import rarfile
 import shutil
@@ -116,8 +117,15 @@ class MessageProcessor(MessageExtractor):
     def process_block(self, block):
         try:
             author_block = self.get_author_blocks(block)
+            if not author_block:
+                return None
+
+            author_link_tag = author_block.find('a', class_='mem_link')
+            if not author_link_tag or 'href' not in author_link_tag.attrs:
+                return None
+
             author_name = self.get_name(author_block)
-            href_value = author_block.find('a', class_='mem_link')['href']
+            href_value = author_link_tag['href']
             author_link = self.get_user_id(href_value)
             message_text = self.get_message(author_block)
             message_date = self.get_message_date(block)
@@ -137,8 +145,8 @@ morph = None
 def get_morph():
     global morph
     if morph is None:
-        import pymorphy3
-        morph = pymorphy3.MorphAnalyzer()
+        import mawo_pymorphy3
+        morph = mawo_pymorphy3.MorphAnalyzer()
     return morph
 
 def lemmatize_text(text):
@@ -209,30 +217,21 @@ class MessageFileProcessor(MessageProcessor):
                 raise Exception("Утилита UnRAR не найдена в системе. Пожалуйста, используйте формат архива .ZIP при запросе архива у ВКонтакте, либо установите системную утилиту UnRAR.")
             raise Exception(f'Ошибка при разархивации файла {archive_file}: {e}')
 
-    def process_all_html_files(self, archive_file, output_dir):
+    def _collect_sorted_html_files(self, root_dir):
+        files = glob.glob(os.path.join(root_dir, '**', '*.htm*'), recursive=True)
+        util = MessageParser()
+        return sorted(files, key=lambda x: (os.path.dirname(x), util.extract_number(x)))
+
+    def process_html_files_from_directory(self, root_dir):
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor, as_completed
 
-        # Создаем временную папку для извлечения содержимого архива
-        temp_dir = tempfile.mkdtemp()
-
-        # Распаковываем архив
-        try:
-            self.process_archive_file(archive_file, temp_dir)
-        except Exception as e:
-            shutil.rmtree(temp_dir)
-            raise e
-
-        # Получаем список всех файлов с расширением 'htm' во всех подкаталогах временной папки
-        files = glob.glob(os.path.join(temp_dir, '**', '*.htm*'), recursive=True)
-
-        util = MessageParser()
-        sorted_files = sorted(files, key=lambda x: (os.path.dirname(x), util.extract_number(x)))
+        sorted_files = self._collect_sorted_html_files(root_dir)
 
         # Используем ProcessPoolExecutor для обхода GIL и максимальной скорости
         max_workers = max(1, multiprocessing.cpu_count() - 1)
         all_results = []
-        
+
         if sorted_files:
             with ProcessPoolExecutor(max_workers=max_workers) as executor:
                 futures = [executor.submit(process_single_file, file_path) for file_path in sorted_files]
@@ -245,15 +244,21 @@ class MessageFileProcessor(MessageProcessor):
                     except Exception as e:
                         print(f'Ошибка при обработке: {e}')
 
-        # Удаляем временную папку после использования
-        shutil.rmtree(temp_dir)
-
         # Назначаем ID последовательно
         for idx, item in enumerate(all_results, start=1):
             item['id'] = idx
 
         self.for_append = all_results
         return self.for_append
+
+    def process_all_html_files(self, archive_file, output_dir):
+        # Создаем временную папку для извлечения содержимого архива
+        temp_dir = tempfile.mkdtemp()
+        try:
+            self.process_archive_file(archive_file, temp_dir)
+            return self.process_html_files_from_directory(temp_dir)
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 class MessageDatabase:
     def __init__(self, db_name, table_name):
@@ -302,49 +307,64 @@ class JsonArchiveProcessor(MessageFileProcessor):
     def __init__(self):
         super().__init__()
 
-    def process_single_json_file(self, file_path):
+    def _parse_single_json_file(self, file_path):
         import json
         from datetime import datetime
+        import re
         try:
             filename = os.path.basename(file_path)
             chat_id = filename.replace('.json', '')
+            parent_dir_name = os.path.basename(os.path.dirname(file_path))
+            
+            if parent_dir_name.isdigit() and chat_id.isdigit():
+                chat_id = parent_dir_name
             
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_text = f.read().strip()
                 
-            # Очищаем от JavaScript префиксов, если они есть (например 'let dialogjson = { ... }' или просто 'var ...')
-            start_idx = raw_text.find('{')
-            end_idx = raw_text.rfind('}')
-            
-            if start_idx != -1 and end_idx != -1:
-                clean_json_str = raw_text[start_idx:end_idx+1]
-                data = json.loads(clean_json_str)
+            start_match = re.search(r'[\[\{]', raw_text)
+            if start_match:
+                start_char = start_match.group(0)
+                end_char = '}' if start_char == '{' else ']'
+                end_idx = raw_text.rfind(end_char)
+                if end_idx != -1:
+                    clean_json_str = raw_text[start_match.start():end_idx+1]
+                    data = json.loads(clean_json_str)
+                else:
+                    return [], False
             else:
-                return []
-                
+                return [], False
+
             users = {}
-            if 'profiles' in data and isinstance(data['profiles'], list):
-                for profile in data['profiles']:
-                    if not isinstance(profile, dict): continue
-                    user_id = profile.get('id')
-                    if not user_id: continue
-                    users[str(user_id)] = f"{profile.get('firstName', '')} {profile.get('lastName', '')}".strip() or f"User_{user_id}"
+            if isinstance(data, dict):
+                if 'profiles' in data and isinstance(data['profiles'], list):
+                    for profile in data['profiles']:
+                        if not isinstance(profile, dict): continue
+                        user_id = profile.get('id')
+                        if not user_id: continue
+                        users[str(user_id)] = f"{profile.get('firstName', '')} {profile.get('lastName', '')}".strip() or f"User_{user_id}"
                     
             results = []
-            if 'messages' in data and isinstance(data['messages'], list):
-                messages = sorted(data['messages'], key=lambda x: x.get('time', 0))
+            messages_list = []
+            if isinstance(data, list):
+                messages_list = data
+            elif isinstance(data, dict) and 'messages' in data and isinstance(data['messages'], list):
+                messages_list = data['messages']
                 
-                for msg in messages:
+            if messages_list:
+                messages_list = sorted(messages_list, key=lambda x: x.get('time') or x.get('date') or 0)
+                
+                for msg in messages_list:
                     if not isinstance(msg, dict): continue
                     
-                    user_id = str(msg.get('from', ''))
+                    user_id = str(msg.get('from_id') or msg.get('from') or '')
                     if not user_id: continue
                     
                     author_name = users.get(user_id, f"User_{user_id}")
                     message_text = str(msg.get('text', '')).strip()
                     
                     # Convert UNIX time
-                    unix_time = msg.get('time', 0)
+                    unix_time = msg.get('time') or msg.get('date') or 0
                     try:
                         message_date = datetime.fromtimestamp(unix_time).strftime('%d.%m.%Y %H:%M')
                     except Exception:
@@ -357,10 +377,18 @@ class JsonArchiveProcessor(MessageFileProcessor):
                             if isinstance(attach_data, dict) and attach_data.get('type') == 'photo':
                                 photo_data = attach_data.get('photo', attach_data)
                                 if isinstance(photo_data, dict):
-                                    for field in ['hd', 'url', 'src', 'photo_1280', 'photo_807', 'photo_604']:
-                                        if field in photo_data and photo_data[field]:
-                                            attachment_links.append(photo_data[field])
-                                            break
+                                    found_photo = False
+                                    if 'sizes' in photo_data and isinstance(photo_data['sizes'], list) and len(photo_data['sizes']) > 0:
+                                        best_size = photo_data['sizes'][-1]
+                                        if isinstance(best_size, dict) and best_size.get('url'):
+                                            attachment_links.append(best_size['url'])
+                                            found_photo = True
+                                            
+                                    if not found_photo:
+                                        for field in ['hd', 'url', 'src', 'photo_1280', 'photo_807', 'photo_604']:
+                                            if field in photo_data and photo_data[field]:
+                                                attachment_links.append(photo_data[field])
+                                                break
                             
                     results.append({
                         "chat_id": chat_id,
@@ -371,16 +399,85 @@ class JsonArchiveProcessor(MessageFileProcessor):
                         "message_date": message_date,
                         "attachment_links": attachment_links
                     })
-            return results
+            return results, True
         except Exception as e:
             print(f"Ошибка при обработке JSON файла {file_path}: {e}")
-            return []
+            return [], False
+
+    def process_single_json_file(self, file_path):
+        results, _ = self._parse_single_json_file(file_path)
+        return results
+
+    @staticmethod
+    def _numeric_json_sort_key(file_path):
+        dir_name = os.path.dirname(file_path)
+        name = os.path.basename(file_path)
+        match = re.match(r'^(\d+)\.json$', name, re.IGNORECASE)
+        if match:
+            return (0, dir_name.lower(), int(match.group(1)))
+        return (1, dir_name.lower(), name.lower())
+
+    def _lemmatize_results(self, all_results):
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+
+        if not all_results:
+            return all_results
+
+        chunk_size = max(1, len(all_results) // multiprocessing.cpu_count())
+        chunks = []
+        current_chunk = []
+
+        # Назначаем ID
+        for idx, item in enumerate(all_results, start=1):
+            item['id'] = idx
+            current_chunk.append((idx, item['message_text']))
+            if len(current_chunk) >= chunk_size:
+                chunks.append(current_chunk)
+                current_chunk = []
+        if current_chunk:
+            chunks.append(current_chunk)
+
+        lemmatized_map = {}
+        with ProcessPoolExecutor(max_workers=multiprocessing.cpu_count()) as executor:
+            futures = {executor.submit(lemmatize_chunk, chunk): chunk for chunk in chunks}
+            for future in tqdm(as_completed(futures), total=len(chunks), desc="Lemmatizing text"):
+                for r_id, orig, lemmatized in future.result():
+                    lemmatized_map[r_id] = lemmatized
+
+        for item in all_results:
+            item['message_lemmatized'] = lemmatized_map.get(item['id'], '')
+
+        return all_results
+
+    def process_json_files(self, json_files, require_parsable=False):
+        sorted_files = sorted(json_files, key=self._numeric_json_sort_key)
+
+        all_results = []
+        parsed_files = 0
+        if sorted_files:
+            for file_path in tqdm(sorted_files, desc="Processing JSON files", unit="file"):
+                res, parsed_ok = self._parse_single_json_file(file_path)
+                if parsed_ok:
+                    parsed_files += 1
+                if res:
+                    all_results.extend(res)
+
+        if require_parsable and sorted_files and parsed_files == 0:
+            raise Exception("Найдены JSON-файлы вида <digits>.json, но ни один файл не удалось распарсить. Проверьте целостность архива.")
+
+        all_results = self._lemmatize_results(all_results)
+
+        return {
+            "data": all_results,
+            "total_files": len(sorted_files),
+            "parsed_files": parsed_files,
+        }
 
     def process_all_json_files(self, archive_file, output_dir):
         import shutil
         import tempfile
-        from tqdm import tqdm
-        
+
         temp_dir = tempfile.mkdtemp()
         try:
             self.process_archive_file(archive_file, temp_dir)
@@ -389,45 +486,63 @@ class JsonArchiveProcessor(MessageFileProcessor):
             raise e
 
         files = glob.glob(os.path.join(temp_dir, '**', '*.json'), recursive=True)
-        
-        all_results = []
-        if files:
-            # We skip ProcessPoolExecutor here because JSON parsing is wildly CPU-efficient natively
-            # Sequential/Threaded parsing avoids process spawning overheads for small JSONs.
-            for file_path in tqdm(files, desc="Processing JSON files", unit="file"):
-                res = self.process_single_json_file(file_path)
-                if res:
-                    all_results.extend(res)
-                    
-        shutil.rmtree(temp_dir)
-        
-        import multiprocessing
-        from concurrent.futures import ProcessPoolExecutor, as_completed
-        
-        # Лемматизация требует ProcessPool (очень тяжелая)
-        if all_results:
-            chunk_size = max(1, len(all_results) // multiprocessing.cpu_count())
-            chunks = []
-            current_chunk = []
-            
-            # Назначаем ID
-            for idx, item in enumerate(all_results, start=1):
-                item['id'] = idx
-                current_chunk.append((idx, item['message_text']))
-                if len(current_chunk) >= chunk_size:
-                    chunks.append(current_chunk)
-                    current_chunk = []
-            if current_chunk:
-                chunks.append(current_chunk)
-                
-            lemmatized_map = {}
-            with ProcessPoolExecutor(max_workers=multiprocessing.cpu_count()) as executor:
-                futures = {executor.submit(lemmatize_chunk, chunk): chunk for chunk in chunks}
-                for future in tqdm(as_completed(futures), total=len(chunks), desc="Lemmatizing text"):
-                    for r_id, orig, lemmatized in future.result():
-                        lemmatized_map[r_id] = lemmatized
-                        
-            for item in all_results:
-                item['message_lemmatized'] = lemmatized_map.get(item['id'], '')
 
-        return all_results
+        result = self.process_json_files(files, require_parsable=False)
+        shutil.rmtree(temp_dir)
+        return result['data']
+
+
+class AutoArchiveProcessor(MessageFileProcessor):
+    def __init__(self):
+        super().__init__()
+        self.numeric_json_pattern = re.compile(r'^\d+\.json$', re.IGNORECASE)
+
+    def _collect_numeric_json_files(self, root_dir):
+        json_files = glob.glob(os.path.join(root_dir, '**', '*.json'), recursive=True)
+        return [
+            path for path in json_files
+            if self.numeric_json_pattern.match(os.path.basename(path))
+        ]
+
+    def detect_archive_content(self, root_dir):
+        numeric_json_files = self._collect_numeric_json_files(root_dir)
+        html_files = glob.glob(os.path.join(root_dir, '**', '*.htm*'), recursive=True)
+
+        if numeric_json_files:
+            return 'json', numeric_json_files, html_files
+        if html_files:
+            return 'html', numeric_json_files, html_files
+        return None, numeric_json_files, html_files
+
+    def process_archive_auto(self, archive_file, output_dir):
+        temp_dir = tempfile.mkdtemp()
+        try:
+            self.process_archive_file(archive_file, temp_dir)
+            detected_format, numeric_json_files, html_files = self.detect_archive_content(temp_dir)
+
+            if detected_format == 'json':
+                json_processor = JsonArchiveProcessor()
+                json_result = json_processor.process_json_files(numeric_json_files, require_parsable=True)
+                return {
+                    'detected_format': 'json',
+                    'data': json_result['data'],
+                    'source_files_count': json_result['total_files'],
+                    'parsed_files_count': json_result['parsed_files'],
+                }
+
+            if detected_format == 'html':
+                html_processor = MessageFileProcessor()
+                html_data = html_processor.process_html_files_from_directory(temp_dir)
+                return {
+                    'detected_format': 'html',
+                    'data': html_data,
+                    'source_files_count': len(html_files),
+                    'parsed_files_count': len(html_files),
+                }
+
+            raise Exception(
+                "В архиве не найдены поддерживаемые данные. Ожидаются HTML (*.htm/*.html) "
+                "или JSON-файлы с именами вида <digits>.json."
+            )
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)

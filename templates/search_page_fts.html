@@ -1,141 +1,639 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Advanced Search (FTS)</title>
+    <title>VK Archive — FTS Поиск</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: Arial, sans-serif; background-color: #333; color: #fff; margin: 0; padding: 0; }
-        h1 { text-align: center; color: #4caf50; }
-        form { max-width: 600px; margin: 20px auto; background-color: #555; padding: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.3); }
-        input[type="text"], select { width: calc(100% - 22px); padding: 10px; margin-bottom: 10px; border: 1px solid #777; border-radius: 4px; color: #333; background-color: #fff; }
-        .checkbox-container { display: flex; align-items: center; margin-bottom: 15px; }
-        .checkbox-container input { margin-right: 10px; }
-        input[type="submit"] { background-color: #4caf50; color: #fff; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; width: 100%; }
-        input[type="submit"]:hover { background-color: #45a049; }
-        table { width: 90%; margin: 20px auto; border-collapse: collapse; background-color: #555; }
-        th, td { border: 1px solid #777; padding: 10px; text-align: left; }
-        th { background-color: #4caf50; }
-        td { background-color: #444; }
-        .clickable-id { cursor: pointer; color: #4caf50; text-decoration: none; }
-        .clickable-id:hover { text-decoration: underline; }
+        :root {
+            --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7; --accent2: #7c5cfc; --green: #3ecf8e; --orange: #f59e42; --red: #f05c6e; --yellow: #f5c842;
+            --text: #e8eaf0; --muted: #7a8499; --radius: 12px; --shadow: 0 8px 32px rgba(0,0,0,0.45);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        nav {
+            background: rgba(22,27,39,0.92); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border); padding: 0 32px;
+            display: flex; align-items: center; gap: 4px;
+            position: sticky; top: 0; z-index: 100; height: 58px;
+        }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; margin-right: 24px; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link { padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.18s; white-space: nowrap; }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--accent); background: rgba(79,142,247,0.12); }
+
+        .container { max-width: 820px; margin: 0 auto; padding: 36px 24px 60px; }
+        .container-full { padding: 0 28px 60px; }
+        .page-title { font-size: 1.7rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.5px; }
+        .page-subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 30px; }
+
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-grid .full { grid-column: 1/-1; }
+
+        label { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 600; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+        input[type="text"], input[type="date"], select, input[list] {
+            width: 100%; padding: 10px 14px; background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; color: var(--text); font-family: 'Inter',sans-serif; font-size: 0.88rem;
+            outline: none; transition: border 0.18s, box-shadow 0.18s;
+        }
+        input[type="text"]:focus, input[type="date"]:focus, select:focus, input[list]:focus {
+            border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,142,247,0.15);
+        }
+        select option { background: var(--bg2); }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+
+        /* Checkboxes */
+        .checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .check-item {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 10px 12px;
+            background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+            cursor: pointer; transition: border 0.15s, background 0.15s;
+        }
+        .check-item:hover { border-color: rgba(79,142,247,0.4); background: rgba(79,142,247,0.05); }
+        .check-item input[type="checkbox"] { margin-top: 2px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+        .check-label { font-size: 0.83rem; color: var(--text); line-height: 1.4; cursor: pointer; }
+        .check-extra { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+        .context-num {
+            width: 60px; padding: 5px 8px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 6px; color: var(--text); font-size: 0.82rem; font-family: 'Inter',sans-serif; outline: none;
+        }
+        .context-num:focus { border-color: var(--accent); }
+
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px;
+            border: none; border-radius: 10px; cursor: pointer;
+            font-family: 'Inter',sans-serif; font-size: 0.9rem; font-weight: 600; transition: all 0.18s;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; width: 100%; justify-content: center; margin-top: 8px; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(79,142,247,0.4); }
+        .btn-nsfw { background: #7a1f2b; color: #fff; width: auto; }
+        .btn-nsfw:disabled { opacity: 0.6; cursor: wait; }
+        .btn-fix { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin: 0; }
+        .btn-fix:disabled { opacity: 0.6; cursor: wait; }
+        .btn-checkpoint { background: transparent; color: var(--text); border: 1px solid var(--border); width: auto; margin: 8px 8px 0 0; text-decoration: none; }
+        .nsfw-badge { display: inline-block; margin: 4px 3px 0; padding: 2px 6px; border-radius: 6px; background: #7a1f2b; color: #fff; font-size: 0.72rem; font-weight: 600; }
+        .btn-sense { background: #6b3fa0; color: #fff; width: auto; }
+        .btn-sense:disabled { opacity: 0.6; cursor: wait; }
+        .sense-badge { display: inline-block; margin: 4px 3px 0; padding: 2px 6px; border-radius: 6px; background: #5a2d8a; color: #fff; font-size: 0.72rem; font-weight: 600; }
+        .msg-text.sense-hit { border-left: 3px solid #a06fe0; padding-left: 6px; }
+        img.attach-thumb.nsfw-hit { border-color: #e85d6a; }
+        .nsfw-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        #nsfw-status { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+        /* Results */
+        .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .results-count { font-size: 0.85rem; color: var(--muted); }
+        .results-count strong { color: var(--green); }
+
+        .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: var(--bg3); }
+        th { padding: 11px 12px; font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        td { padding: 11px 12px; font-size: 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
+        tbody tr { transition: background 0.12s; }
+        tbody tr:hover { background: rgba(255,255,255,0.025); }
+        .context-row { opacity: 0.65; }
+        .context-row:hover { opacity: 0.85; background: rgba(255,255,255,0.02); }
+        .highlight-row td { border-left: 3px solid var(--orange); }
+        .separator-row td { height: 10px; background: var(--bg) !important; border: none; padding: 0; }
+
+        .tbl-tag { padding: 3px 8px; background: rgba(79,142,247,0.12); color: var(--accent); border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+        .id-link { color: var(--green); text-decoration: none; font-weight: 600; font-size: 0.82rem; }
+        .id-link:hover { text-decoration: underline; }
+        .author-badge { color: var(--orange); font-weight: 600; font-size: 0.83rem; }
+        .msg-text { max-width: 300px; line-height: 1.55; font-size: 0.84rem; }
+        .date-cell { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+        .attach-thumb { width: 110px; height: 110px; border-radius: 8px; object-fit: cover; margin: 3px; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s; border: 2px solid transparent; }
+        .attach-thumb:hover { transform: scale(1.06); box-shadow: 0 4px 20px rgba(0,0,0,0.6); border-color: var(--accent); }
+        .no-attach { color: var(--muted); font-size: 0.78rem; }
+
+        /* Lightbox */
+        .lightbox {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.92); backdrop-filter: blur(10px);
+            align-items: center; justify-content: center;
+        }
+        .lightbox.open { display: flex; animation: lbFadeIn 0.2s ease-out; }
+        @keyframes lbFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .lb-inner { position: relative; display: flex; align-items: center; justify-content: center; max-width: 92vw; max-height: 92vh; }
+        .lb-img { max-width: 88vw; max-height: 88vh; border-radius: 10px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.7); animation: lbImgIn 0.18s ease-out; }
+        @keyframes lbImgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .lb-close {
+            position: fixed; top: 18px; right: 22px;
+            width: 42px; height: 42px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.2rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000;
+        }
+        .lb-close:hover { background: rgba(255,255,255,0.22); }
+        .lb-nav {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 48px; height: 48px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.4rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000; user-select: none;
+        }
+        .lb-nav:hover { background: rgba(255,255,255,0.22); }
+        .lb-prev { left: -64px; }
+        .lb-next { right: -64px; }
+        .lb-nav.hidden { opacity: 0; pointer-events: none; }
+        .lb-caption { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.55); font-size: 0.82rem; font-family: 'Inter',sans-serif; }
+
+        /* Load more */
+        .load-more-wrap { text-align: center; margin-top: 24px; }
+        .btn-load-more {
+            padding: 11px 32px; border: 1px solid var(--border); border-radius: 10px;
+            background: var(--card); color: var(--text); font-family: 'Inter',sans-serif;
+            font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.18s;
+        }
+        .btn-load-more:hover { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 16px; display: block; }
+
+        /* section label in form */
+        .section-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 18px 0 10px; grid-column: 1/-1; }
+
+        @media (max-width: 640px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .checks-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
-    <h1>Advanced Search (FTS Filter)</h1>
-    <form action="/search_page_fts" method="POST">
-        <label>Искать в таблице (введите 'all' для поиска по всем):</label>
-        <input list="table-options" name="selected_table" value="{{ selected_table }}" placeholder="Начните писать или выберите..." autocomplete="off">
-        <datalist id="table-options">
-            <option value="all">--- Все таблицы ---</option>
-            {% for t in tables %}
-                <option value="{{ t }}"></option>
-            {% endfor %}
-        </datalist>
+<nav>
+    <a class="nav-brand" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link" href="/">🏠 Главная</a>
+        <a class="nav-link" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link active" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
+    </div>
+</nav>
 
-        <label>Сортировка по дате:</label>
-        <select name="sort_order">
-            <option value="DESC" {% if sort_order == 'DESC' or not sort_order %}selected{% endif %}>Сначала новые (убывание)</option>
-            <option value="ASC" {% if sort_order == 'ASC' %}selected{% endif %}>Сначала старые (возрастание)</option>
-        </select>
+<div class="container">
+    <div class="page-title">⚡ Продвинутый FTS поиск</div>
+    <div class="page-subtitle">Умный поиск с лемматизацией, фильтрами и контекстом</div>
+</div>
+<div class="container-full" id="results-area">
 
-        <label>ID чата (если известен):</label>
-        <input type="text" name="chat_id" placeholder="Оставьте пустым для поиска по всем чатам" value="{{ chat_id }}">
+    <div class="card">
+        <form action="/search_page_fts" method="POST">
+            <div class="form-grid">
+                <div class="full">
+                    <label for="selected_table">Таблица (введите «all» для поиска по всем)</label>
+                    <input list="table-options" id="selected_table" name="selected_table"
+                           value="{{ selected_table }}" placeholder="Начните писать или выберите..." autocomplete="off">
+                    <datalist id="table-options">
+                        <option value="all">--- Все таблицы ---</option>
+                        {% for t in tables %}<option value="{{ t }}"></option>{% endfor %}
+                    </datalist>
+                </div>
 
-        <label>Имя автора:</label>
-        <input type="text" name="author_name" placeholder="Введите имя (поиск по частичному или полному совпадению)..." value="{{ author_name }}">
+                <div>
+                    <label for="sort_order">Сортировка</label>
+                    <select name="sort_order" id="sort_order">
+                        <option value="DESC" {% if sort_order == 'DESC' or not sort_order %}selected{% endif %}>↓ Сначала новые</option>
+                        <option value="ASC" {% if sort_order == 'ASC' %}selected{% endif %}>↑ Сначала старые</option>
+                    </select>
+                </div>
 
-        <label>Текст сообщения:</label>
-        <input type="text" name="search_text" placeholder="Введите текст для поиска..." value="{{ search_text }}">
-        
-        <div class="checkbox-container">
-            <input type="checkbox" id="use_pymorphy" name="use_pymorphy" {% if use_pymorphy or not search_text %}checked{% endif %}>
-            <label for="use_pymorphy">Умный поиск со словарем (Pymorphy3) — понимает падежи и ошибки окончаний.</label>
-        </div>
-        
-        <div class="checkbox-container">
-            <input type="checkbox" id="use_pagination" name="use_pagination" {% if use_pagination %}checked{% endif %}>
-            <label for="use_pagination">Ограничивать выдачу (по 200 сообщений за раз). Снимите галочку, чтобы вывести сразу ВСЕ найденные результаты на одной странице.</label>
-        </div>
-        
-        <div class="checkbox-container">
-            <input type="checkbox" id="has_attachments" name="has_attachments" {% if has_attachments %}checked{% endif %}>
-            <label for="has_attachments">Искать только сообщения с вложениями (файлами)</label>
-        </div>
+                <div>
+                    <label for="chat_id">ID чата</label>
+                    <input type="text" name="chat_id" id="chat_id" placeholder="Оставьте пустым — все чаты" value="{{ chat_id }}">
+                </div>
 
-        <input type="submit" value="Найти">
-    </form>
+                <div>
+                    <label for="author_name">Имя автора</label>
+                    <input type="text" name="author_name" id="author_name" placeholder="Частичное или полное совпадение" value="{{ author_name }}">
+                </div>
+
+                <div>
+                    <label for="search_text">Текст сообщения</label>
+                    <input type="text" name="search_text" id="search_text" placeholder="Введите текст для поиска..." value="{{ search_text }}">
+                </div>
+
+                <div>
+                    <label for="exclude_words">Слова-исключения (минус-слова)</label>
+                    <input type="text" name="exclude_words" id="exclude_words" placeholder="перевел кошелек счет..." value="{{ exclude_words }}">
+                </div>
+
+                <div>
+                    <label for="date_from">Период от</label>
+                    <input type="date" name="date_from" id="date_from" value="{{ date_from }}">
+                </div>
+
+                <div>
+                    <label for="date_to">Период до</label>
+                    <input type="date" name="date_to" id="date_to" value="{{ date_to }}">
+                </div>
+
+                <div class="section-label">Параметры поиска</div>
+
+                <div class="full">
+                    <div class="checks-grid">
+                        <label class="check-item">
+                            <input type="checkbox" id="exact_match" name="exact_match" {% if exact_match %}checked{% endif %}>
+                            <div class="check-label"><strong>Точное совпадение</strong> — слова целиком, без суффиксов</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="use_pymorphy" name="use_pymorphy" {% if use_pymorphy or not search_text %}checked{% endif %}>
+                            <div class="check-label"><strong>Умный поиск (Pymorphy3)</strong> — понимает падежи и окончания</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="use_pagination" name="use_pagination" {% if use_pagination %}checked{% endif %}>
+                            <div class="check-label"><strong>Ограничить выдачу</strong> — по 200 сообщений за раз</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="has_attachments" name="has_attachments" {% if has_attachments %}checked{% endif %}>
+                            <div class="check-label"><strong>Только с вложениями</strong> — сообщения с файлами/фото</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="nsfw_sexy" name="nsfw_sexy" {% if nsfw_sexy %}checked{% endif %}>
+                            <div class="check-label"><strong>Чекпойнт Sexy</strong> — только уже записанные Sexy</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="nsfw_porn" name="nsfw_porn" {% if nsfw_porn %}checked{% endif %}>
+                            <div class="check-label"><strong>Чекпойнт Porn</strong> — только уже записанные Porn</div>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" id="sense_on" name="sense_on" {% if sense_on %}checked{% endif %}>
+                            <div class="check-label"><strong>Чекпойнт Смысл</strong> — только сообщения, помеченные как 18+ по смыслу</div>
+                        </label>
+                        <label class="check-item" style="grid-column: 1/-1;">
+                            <input type="checkbox" id="load_context" name="load_context" {% if load_context %}checked{% endif %}>
+                            <div>
+                                <div class="check-label"><strong>Контекст вокруг результата</strong> — соседние сообщения</div>
+                                <div class="check-extra">
+                                    <span style="font-size:0.78rem;color:var(--muted);">Количество:</span>
+                                    <input class="context-num" type="number" name="context_count" value="{{ context_count|default(5) }}" min="1" max="50">
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">⚡ Найти сообщения</button>
+            <a class="btn btn-checkpoint" href="/nsfw_checkpoint/sexy">Чекпойнт Sexy</a>
+            <a class="btn btn-checkpoint" href="/nsfw_checkpoint/porn">Чекпойнт Porn</a>
+        </form>
+    </div>
 
     {% if search_results != None %}
         {% if search_results|length > 0 %}
-            <h2 style="text-align: center; color: #4caf50;">Результаты поиска</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Таблица</th>
-                        <th>Chat ID</th>
-                        <th>ID</th>
-                        <th>Текст сообщения</th>
-                        <th>Дата</th>
-                        <th>Вложения</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in search_results %}
-                        {% set row = item['row'] %}
-                        <tr id="result-row-{{ loop.index }}">
-                            <td>{{ item['table'] }}</td>
-                            <td>{{ row[1] }}</td> <!-- Chat ID -->
-                            <td>
-                                <a class="clickable-id" href="/details?id={{ row[0] }}&my_table={{ item['table'] }}" target="_blank">{{ row[0] }}</a>
-                            </td>
-                            <td>{{ row[5] }}</td> <!-- Message Text -->
-                            <td>{{ row[6] }}</td> <!-- Message Date -->
-                            <td>
-                                {% if row[7] and row[7] != '[]' and row[7] != 'null' %}
-                                    <div style="display: flex; flex-wrap: wrap;">
-                                        {% for link in row[7].strip('[]').split(',') %}
-                                            {% set link = link.strip().replace('"', '') %}
-                                            {% if link %}
-                                                <img src="{{ link }}" alt="Attachment" style="max-width: 150px; max-height: 150px; border-radius: 5px; margin: 2px; object-fit: cover;">
-                                            {% endif %}
-                                        {% endfor %}
-                                    </div>
-                                {% else %}
-                                    Нет
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            
+            <div class="container" style="margin-bottom:0;padding-bottom:0;">
+            <div class="results-header">
+                <div>
+                    <h2 style="font-size:1.1rem; font-weight:600;">{% if nsfw_mode %}Сохранённые {{ nsfw_mode }}{% else %}Результаты поиска{% endif %}</h2>
+                    <div id="nsfw-status"></div>
+                </div>
+                <div class="nsfw-actions">
+                    <span class="results-count">Найдено: <strong>{{ search_results|length }}</strong> записей</span>
+                    {% if not nsfw_mode %}<button type="button" class="btn btn-fix" id="fix-links">Починить ссылки</button><button type="button" class="btn btn-sense" id="sense-scan">Проверить смысл</button><button type="button" class="btn btn-nsfw" id="nsfw-scan">Проверить Sexy/Porn</button>{% endif %}
+                </div>
+            </div>
+            </div>
+            <div style="padding:0 28px;">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Таблица</th>
+                                <th>Chat</th>
+                                <th>ID</th>
+                                <th>Автор</th>
+                                <th>Сообщение</th>
+                                <th>Дата</th>
+                                <th>Вложения</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% macro render_row(item, row, is_context=False, loop_index=None) %}
+                            <tr {% if loop_index %}id="result-row-{{ loop_index }}"{% endif %}
+                                {% if not is_context %}data-hit="1" data-table="{{ item['table'] }}" data-id="{{ row[0] }}"{% endif %}
+                                class="{% if is_context %}context-row{% elif item.get('context') %}highlight-row{% endif %}">
+                                <td><span class="tbl-tag">{{ item['table'] }}</span></td>
+                                <td style="color:var(--muted);font-size:0.8rem;">{{ row[1] }}</td>
+                                <td>
+                                    <a class="id-link" href="/details?id={{ row[0] }}&my_table={{ item['table'] }}" target="_blank">#{{ row[0] }}</a>
+                                </td>
+                                <td><span class="author-badge">{{ row[3] }}</span></td>
+                                <td><div class="msg-text{% if item.get('sense_label') and not is_context %} sense-hit{% endif %}">{{ row[5] }}</div>{% if item.get('sense_label') and not is_context %}<div class="sense-badge">{{ item['sense_label'] }}</div>{% endif %}</td>
+                                <td class="date-cell">{{ row[6] }}</td>
+                                <td>
+                                    {% if row[7] and row[7] != '[]' and row[7] != 'null' %}
+                                        <div style="display:flex;flex-wrap:wrap;">
+                                            {% for link in row[7].strip('[]').split(',') %}
+                                                {% set link = link.strip().replace('"','') %}
+                                                {% if link %}<img src="{{ link }}" alt="Вложение" class="attach-thumb{% if item.get('nsfw_label') and not is_context %} nsfw-hit{% endif %}">{% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        {% if item.get('nsfw_label') and not is_context %}<div class="nsfw-badge">{{ item['nsfw_label'] }}</div>{% endif %}
+                                    {% else %}
+                                        <span class="no-attach">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endmacro %}
+
+                        {% for item in search_results %}
+                            {% set row = item['row'] %}
+                            {% if item.get('context') %}
+                                {% for ctx_row in item['context'] %}
+                                    {% if ctx_row[0] < row[0] %}{{ render_row(item, ctx_row, True) }}{% endif %}
+                                {% endfor %}
+                            {% endif %}
+                            {{ render_row(item, row, False, loop.index) }}
+                            {% if item.get('context') %}
+                                {% for ctx_row in item['context'] %}
+                                    {% if ctx_row[0] > row[0] %}{{ render_row(item, ctx_row, True) }}{% endif %}
+                                {% endfor %}
+                                <tr class="separator-row"><td colspan="7"></td></tr>
+                            {% endif %}
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             {% if has_more %}
-                <form action="/search_page_fts#result-row-{{ current_limit }}" method="POST" style="text-align: center; margin: 20px auto; background-color: transparent; box-shadow: none; max-width: 100%;">
+            <div class="load-more-wrap">
+                <form action="/search_page_fts#result-row-{{ current_limit }}" method="POST" style="display:inline;">
                     <input type="hidden" name="search_text" value="{{ search_text }}">
+                    <input type="hidden" name="exclude_words" value="{{ exclude_words }}">
+                    <input type="hidden" name="date_from" value="{{ date_from }}">
+                    <input type="hidden" name="date_to" value="{{ date_to }}">
                     <input type="hidden" name="selected_table" value="{{ selected_table }}">
                     <input type="hidden" name="chat_id" value="{{ chat_id }}">
                     <input type="hidden" name="author_name" value="{{ author_name }}">
-                    {% if has_attachments %}
-                        <input type="hidden" name="has_attachments" value="on">
-                    {% endif %}
-                    {% if use_pymorphy %}
-                        <input type="hidden" name="use_pymorphy" value="on">
-                    {% endif %}
-                    {% if use_pagination %}
-                        <input type="hidden" name="use_pagination" value="on">
-                    {% endif %}
+                    {% if exact_match %}<input type="hidden" name="exact_match" value="on">{% endif %}
+                    {% if has_attachments %}<input type="hidden" name="has_attachments" value="on">{% endif %}
+                    {% if nsfw_sexy %}<input type="hidden" name="nsfw_sexy" value="on">{% endif %}
+                    {% if nsfw_porn %}<input type="hidden" name="nsfw_porn" value="on">{% endif %}
+                    {% if sense_on %}<input type="hidden" name="sense_on" value="on">{% endif %}
+                    {% if use_pymorphy %}<input type="hidden" name="use_pymorphy" value="on">{% endif %}
+                    {% if use_pagination %}<input type="hidden" name="use_pagination" value="on">{% endif %}
+                    {% if load_context %}<input type="hidden" name="load_context" value="on"><input type="hidden" name="context_count" value="{{ context_count }}">{% endif %}
                     <input type="hidden" name="sort_order" value="{{ sort_order }}">
                     <input type="hidden" name="current_limit" value="{{ current_limit + 200 }}">
-                    <input type="submit" value="Загрузить еще (Показано {{ current_limit }})" style="width: auto; padding: 10px 30px;">
+                    <button type="submit" class="btn-load-more">⬇ Загрузить ещё (показано {{ current_limit }})</button>
                 </form>
-            {% elif search_results is defined and search_results|length > 0 %}
-                <p style="text-align: center; color: #aaa;">Диалог загружен полностью (показаны все результаты).</p>
+            </div>
+            {% elif search_results|length > 0 %}
+                <p style="text-align:center;color:var(--muted);font-size:0.85rem;margin-top:16px;">✓ Все результаты загружены</p>
             {% endif %}
-            
+
         {% else %}
-            <p style="text-align: center; color: #f44336;">Ничего не найдено.</p>
+            <div class="container">
+            <div class="card">
+                <div class="empty-state">
+                    <span class="icon">🔎</span>
+                    {% if nsfw_mode %}Нет сохранённых {{ nsfw_mode }}{% else %}Ничего не найдено по вашему запросу{% endif %}
+                </div>
+            </div>
+            </div>
         {% endif %}
     {% endif %}
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lb-close">✕</button>
+    <div class="lb-inner">
+        <button class="lb-nav lb-prev" id="lb-prev">‹</button>
+        <img class="lb-img" id="lb-img" src="" alt="">
+        <button class="lb-nav lb-next" id="lb-next">›</button>
+    </div>
+    <div class="lb-caption" id="lb-caption"></div>
+</div>
+
+<script>
+(function() {
+    let allImages = [];
+    let curIdx = 0;
+
+    function openLightbox(imgs, startIdx) {
+        allImages = imgs;
+        curIdx = startIdx;
+        showImage();
+        document.getElementById('lightbox').classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function closeLightbox() {
+        document.getElementById('lightbox').classList.remove('open');
+        document.body.style.overflow = '';
+    }
+    function showImage() {
+        const img = document.getElementById('lb-img');
+        img.style.animation = 'none';
+        img.offsetHeight; // reflow
+        img.style.animation = 'lbImgIn 0.18s ease-out';
+        img.src = allImages[curIdx];
+        document.getElementById('lb-caption').textContent = (curIdx + 1) + ' / ' + allImages.length;
+        document.getElementById('lb-prev').classList.toggle('hidden', curIdx === 0);
+        document.getElementById('lb-next').classList.toggle('hidden', curIdx === allImages.length - 1);
+    }
+
+    // Delegate click on all attach-thumbs
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('attach-thumb')) {
+            // Collect all images in the same td
+            const td = e.target.closest('td');
+            const imgs = td ? Array.from(td.querySelectorAll('.attach-thumb')).map(i => i.src) : [e.target.src];
+            const idx = imgs.indexOf(e.target.src);
+            openLightbox(imgs, idx >= 0 ? idx : 0);
+        }
+    });
+
+    document.getElementById('lb-close').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox').addEventListener('click', function(e) {
+        if (e.target === this) closeLightbox();
+    });
+    document.getElementById('lb-prev').addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (curIdx > 0) { curIdx--; showImage(); }
+    });
+    document.getElementById('lb-next').addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (curIdx < allImages.length - 1) { curIdx++; showImage(); }
+    });
+    document.addEventListener('keydown', function(e) {
+        if (!document.getElementById('lightbox').classList.contains('open')) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft' && curIdx > 0) { curIdx--; showImage(); }
+        if (e.key === 'ArrowRight' && curIdx < allImages.length - 1) { curIdx++; showImage(); }
+    });
+})();
+</script>
+<script>
+function logStatus(text) {
+    const el = document.getElementById('nsfw-status');
+    if (el) el.textContent = text;
+    fetch('/api/status_log', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: text})}).catch(function() {});
+}
+</script>
+<script>
+(function() {
+    const btn = document.getElementById('nsfw-scan');
+    if (!btn) return;
+    const status = document.getElementById('nsfw-status');
+    function mark(r) {
+        document.querySelectorAll('img.attach-thumb').forEach(img => {
+            if (img.getAttribute('src') !== r.url) return;
+            if (r.flagged) {
+                img.classList.add('nsfw-hit');
+                const td = img.closest('td');
+                if (td && !td.querySelector('.nsfw-badge')) {
+                    const b = document.createElement('div');
+                    b.className = 'nsfw-badge';
+                    b.textContent = r.top + ' ' + Math.max(r.sexy || 0, r.porn || 0).toFixed(2);
+                    td.appendChild(b);
+                }
+            }
+        });
+    }
+    btn.addEventListener('click', async function() {
+        const items = [];
+        document.querySelectorAll('tr[data-hit]').forEach(tr => {
+            const urls = [...tr.querySelectorAll('img.attach-thumb')].map(i => i.getAttribute('src')).filter(u => u && u.startsWith('http'));
+            if (urls.length) items.push({table: tr.dataset.table, id: +tr.dataset.id, urls});
+        });
+        if (!items.length) { logStatus('У найденных сообщений нет картинок'); return; }
+        const flat = [];
+        items.forEach(h => h.urls.forEach(url => flat.push({table: h.table, id: h.id, urls: [url]})));
+        btn.disabled = true;
+        logStatus('Проверка Sexy/Porn: 0/' + flat.length);
+        let flagged = 0, done = 0, errors = 0, i = 0;
+        const inflight = [];
+        function kick() {
+            while (inflight.length < 2 && i < flat.length) {
+                const slice = flat.slice(i, i + 20);
+                i += slice.length;
+                const p = fetch('/api/nsfw_scan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items: slice})})
+                    .then(r => r.json())
+                    .then(data => { (data.results || []).forEach(r => { done++; if (r.error) errors++; else { mark(r); if (r.flagged) flagged++; } }); })
+                    .catch(() => { errors += slice.length; done += slice.length; })
+                    .finally(() => { const n = inflight.indexOf(p); if (n >= 0) inflight.splice(n, 1); logStatus('Проверено ' + done + '/' + flat.length); });
+                inflight.push(p);
+            }
+        }
+        while (i < flat.length || inflight.length) {
+            kick();
+            if (inflight.length) await Promise.race(inflight);
+        }
+        logStatus('Готово: ' + flagged + ' Sexy/Porn, ошибок ' + errors + ', всего ' + done + '. Сохранено в БД.');
+        btn.disabled = false;
+    });
+})();
+</script>
+<script>
+(function() {
+    const btn = document.getElementById('sense-scan');
+    if (!btn) return;
+    const status = document.getElementById('nsfw-status');
+    btn.addEventListener('click', async function() {
+        const items = [];
+        document.querySelectorAll('tr[data-hit]').forEach(tr => {
+            const el = tr.querySelector('.msg-text');
+            const text = el ? el.textContent.trim() : '';
+            if (text) items.push({table: tr.dataset.table, id: +tr.dataset.id, text: text});
+        });
+        if (!items.length) { logStatus('У найденных сообщений нет текста'); return; }
+        btn.disabled = true;
+        let flagged = 0, done = 0, errors = 0;
+        for (let i = 0; i < items.length; i += 25) {
+            const slice = items.slice(i, i + 25);
+            logStatus('Смысл: ' + done + '/' + items.length);
+            try {
+                const res = await fetch('/api/sense_scan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items: slice})});
+                const data = await res.json();
+                (data.results || []).forEach(r => {
+                    done++;
+                    if (r.error) { errors++; return; }
+                    if (!r.flagged) return;
+                    flagged++;
+                    const tr = document.querySelector('tr[data-hit][data-table="' + r.table + '"][data-id="' + r.id + '"]');
+                    const el = tr && tr.querySelector('.msg-text');
+                    if (el && !el.classList.contains('sense-hit')) {
+                        el.classList.add('sense-hit');
+                        const b = document.createElement('div');
+                        b.className = 'sense-badge';
+                        b.textContent = 'смысл ' + (r.prob || 0).toFixed(2);
+                        el.insertAdjacentElement('afterend', b);
+                    }
+                });
+            } catch (e) {
+                errors += slice.length;
+                done += slice.length;
+            }
+        }
+        logStatus('Готово: ' + flagged + ' по смыслу, ошибок ' + errors + ', всего ' + done + '. Сохранено в БД.');
+        btn.disabled = false;
+    });
+})();
+</script>
+<script>
+(function() {
+    const btn = document.getElementById('fix-links');
+    if (!btn) return;
+    const status = document.getElementById('nsfw-status');
+    btn.addEventListener('click', async function() {
+        const items = [];
+        document.querySelectorAll('tr[data-hit]').forEach(tr => {
+            const urls = [...tr.querySelectorAll('img.attach-thumb')].map(i => i.getAttribute('src')).filter(u => u && u.startsWith('http'));
+            if (urls.length) items.push({table: tr.dataset.table, id: +tr.dataset.id, urls});
+        });
+        if (!items.length) { logStatus('У найденных сообщений нет картинок'); return; }
+        btn.disabled = true;
+        logStatus('Починка ссылок: 0/' + items.length);
+        let fixed = 0, done = 0, errors = 0, i = 0;
+        const inflight = [];
+        function apply(data, slice) {
+            (data.results || []).forEach(r => {
+                done++;
+                if (r.fixed && r.fixed !== r.url) {
+                    fixed++;
+                    document.querySelectorAll('img.attach-thumb').forEach(img => {
+                        if (img.getAttribute('src') === r.url) img.setAttribute('src', r.fixed);
+                    });
+                } else if (r.error) errors++;
+            });
+            if (!data.results) { errors += slice.length; done += slice.length; }
+        }
+        function kick() {
+            while (inflight.length < 2 && i < items.length) {
+                const slice = items.slice(i, i + 20);
+                i += slice.length;
+                const p = fetch('/api/fix_links', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items: slice})})
+                    .then(r => r.json())
+                    .then(data => apply(data, slice))
+                    .catch(() => { errors += slice.length; done += slice.length; })
+                    .finally(() => { const n = inflight.indexOf(p); if (n >= 0) inflight.splice(n, 1); logStatus('Ссылки ' + done + '/' + items.length); });
+                inflight.push(p);
+            }
+        }
+        while (i < items.length || inflight.length) {
+            kick();
+            if (inflight.length) await Promise.race(inflight);
+        }
+        logStatus('Ссылки: починено ' + fixed + ', без изменений или ошибок ' + errors);
+        btn.disabled = false;
+    });
+})();
+</script>
 </body>
 </html>

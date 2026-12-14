@@ -1,218 +1,557 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SQLite Query Interface</title>
+    <title>VK Archive — Главная</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg: #0f1117;
+            --bg2: #161b27;
+            --bg3: #1e2535;
+            --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7;
+            --accent2: #7c5cfc;
+            --green: #3ecf8e;
+            --orange: #f59e42;
+            --red: #f05c6e;
+            --yellow: #f5c842;
+            --text: #e8eaf0;
+            --muted: #7a8499;
+            --radius: 12px;
+            --shadow: 0 8px 32px rgba(0,0,0,0.45);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: Arial, sans-serif;
-            background-color: #333;
-            color: #fff;
-            margin: 0;
-            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
         }
-
-        h1 {
-            text-align: center;
-            color: #4caf50;
+        /* NAV */
+        nav {
+            background: rgba(22,27,39,0.92);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            height: 58px;
         }
-
-        form {
-            max-width: 600px;
-            margin: 20px auto;
-            background-color: #555;
-            padding: 20px;
-            border-radius: 5px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        .nav-brand {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: -0.5px;
+            margin-right: 24px;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
-
-        label {
-            display: block;
-            margin-bottom: 10px;
-            color: #ccc;
+        .nav-brand svg { width: 22px; height: 22px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link {
+            padding: 6px 14px;
+            border-radius: 8px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.18s;
+            white-space: nowrap;
         }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--accent); background: rgba(79,142,247,0.12); }
 
-        textarea {
+        /* MAIN */
+        .container { max-width: 820px; margin: 0 auto; padding: 40px 24px 60px; }
+        .page-title {
+            font-size: 1.7rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+        .page-subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 36px; }
+
+        /* CARDS */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+        }
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        .card-title .icon {
+            width: 32px; height: 32px;
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem;
+        }
+        .icon-green { background: rgba(62,207,142,0.15); color: var(--green); }
+        .icon-orange { background: rgba(245,158,66,0.15); color: var(--orange); }
+        .icon-blue { background: rgba(79,142,247,0.15); color: var(--accent); }
+        .icon-red { background: rgba(240,92,110,0.15); color: var(--red); }
+
+        /* Forms */
+        label { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 500; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        textarea, input[type="text"], input[type="file"], select {
             width: 100%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #777;
-            border-radius: 4px;
-            resize: vertical;
-            color: #333;
-            background-color: #fff;
+            padding: 10px 14px;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.88rem;
+            outline: none;
+            transition: border 0.18s, box-shadow 0.18s;
+            margin-bottom: 14px;
         }
-
-        input[type="file"] {
-            margin-bottom: 10px;
+        textarea:focus, input[type="text"]:focus, select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(79,142,247,0.15);
         }
+        textarea { resize: vertical; min-height: 100px; }
 
-        input[type="submit"] {
-            background-color: #4caf50;
-            color: #fff;
-            padding: 10px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 16px;
-        }
-
-        input[type="submit"]:hover {
-            background-color: #45a049;
-        }
-
-        .table-list {
-            max-width: 200px;
-            background-color: #555;
-            padding: 10px;
-            border-radius: 5px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-            margin-right: 20px;
-        }
-
-        .table-link {
-            display: block;
-            color: #4caf50;
-            margin-bottom: 10px;
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 20px;
+            border: none; border-radius: 8px;
+            cursor: pointer; font-family: 'Inter', sans-serif;
+            font-size: 0.88rem; font-weight: 600;
+            transition: all 0.18s;
             text-decoration: none;
         }
+        .btn-primary { background: var(--accent); color: #fff; width: 100%; justify-content: center; }
+        .btn-primary:hover { background: #3d7ef5; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(79,142,247,0.35); }
+        .btn-green { background: var(--green); color: #fff; }
+        .btn-green:hover { background: #2fb87a; }
+        .btn-orange { background: var(--orange); color: #fff; }
+        .btn-orange:hover { background: #e08a2a; }
+        .btn-red { background: var(--red); color: #fff; }
+        .btn-red:hover { background: #d44455; }
+        .btn-blue { background: var(--accent); color: #fff; }
+        .btn-blue:hover { background: #3d7ef5; }
+        .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: rgba(255,255,255,0.08); }
 
-        .table-list {
-            margin: 20px 0;
+        /* Tables list */
+        .tables-grid { display: flex; flex-direction: column; gap: 6px; }
+        .table-row {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 12px;
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; transition: border-color 0.15s;
         }
+        .table-row:hover { border-color: rgba(79,142,247,0.3); }
+        .table-name { flex: 1; font-size: 0.85rem; color: var(--accent); font-weight: 500; font-family: monospace; }
+        .table-count { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+        .btn-drop {
+            padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(240,92,110,0.25);
+            background: rgba(240,92,110,0.08); color: var(--red);
+            font-family: 'Inter',sans-serif; font-size: 0.75rem; font-weight: 600;
+            cursor: pointer; opacity: 0; transition: all 0.15s; white-space: nowrap;
+        }
+        .table-row:hover .btn-drop { opacity: 1; }
+        .btn-drop:hover { background: rgba(240,92,110,0.2); border-color: var(--red); }
 
-        .upload-status {
-            color: #4caf50;
-            margin-top: 10px;
+        /* Confirm Modal */
+        .confirm-overlay {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(6px);
+            align-items: center; justify-content: center;
         }
+        .confirm-overlay.open { display: flex; }
+        .confirm-box {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 28px 32px; max-width: 400px; width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+        .confirm-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; }
+        .confirm-msg { font-size: 0.88rem; color: var(--muted); line-height: 1.55; margin-bottom: 22px; }
+        .confirm-msg strong { color: var(--text); }
+        .confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+        .btn-confirm-cancel {
+            padding: 9px 18px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg3); color: var(--text);
+            font-family: 'Inter',sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-confirm-cancel:hover { background: rgba(255,255,255,0.08); }
+        .btn-confirm-ok {
+            padding: 9px 18px; border-radius: 8px; border: none;
+            background: var(--red); color: #fff;
+            font-family: 'Inter',sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-confirm-ok:hover { background: #d44455; }
 
-        .error-status {
-            color: #f44336;
-            margin-top: 10px;
-        }
+        /* Admin buttons */
+        .admin-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 
-        .table-list {
-            margin: 20px 0;
+        /* Status messages */
+        .status-msg {
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            margin-top: 14px;
+            display: none;
+            font-weight: 500;
         }
+        .status-msg.success { background: rgba(62,207,142,0.12); color: var(--green); border: 1px solid rgba(62,207,142,0.25); display: block; }
+        .status-msg.error { background: rgba(240,92,110,0.12); color: var(--red); border: 1px solid rgba(240,92,110,0.25); display: block; }
+        .status-msg.pending { background: rgba(245,158,66,0.12); color: var(--orange); border: 1px solid rgba(245,158,66,0.25); display: block; }
+        #admin-status-live { font-size: 0.88rem; margin-top: 12px; min-height: 20px; }
 
-        .upload-container {
-            margin-top: 20px;
-            background-color: #333;
-            padding: 20px;
+        /* file input styling */
+        input[type="file"] {
+            padding: 8px;
+            cursor: pointer;
         }
+        input[type="file"]::file-selector-button {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: none;
+            background: var(--accent);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: 10px;
+            transition: background 0.18s;
+        }
+        input[type="file"]::file-selector-button:hover { background: #3d7ef5; }
 
-        .upload-status {
-            color: #4caf50;
-            margin-top: 10px;
+        /* Upload loading state */
+        .btn-upload-wrap { position: relative; }
+        .btn-uploading { opacity: 0.7; pointer-events: none; cursor: not-allowed; }
+        .upload-spinner {
+            display: inline-block; width: 14px; height: 14px;
+            border: 2px solid rgba(255,255,255,0.35);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
         }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-        .error-status {
-            color: #f44336;
-            margin-top: 10px;
+        /* Quick links at bottom */
+        .quick-links { display: flex; gap: 12px; flex-wrap: wrap; }
+        .quick-link {
+            flex: 1; min-width: 160px;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 18px;
+            text-decoration: none;
+            color: var(--text);
+            transition: all 0.18s;
+            display: flex; align-items: center; gap: 12px;
         }
+        .quick-link:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 4px 16px rgba(79,142,247,0.15); transform: translateY(-2px); }
+        .quick-link .ql-emoji { font-size: 1.4rem; }
+        .quick-link .ql-label { font-size: 0.875rem; font-weight: 600; }
+        .quick-link .ql-desc { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+        /* form reset for upload inner */
+        .bare-form { margin: 0; padding: 0; box-shadow: none; background: transparent; max-width: none; }
     </style>
 </head>
-
 <body>
-    <div style="display: flex; justify-content: center; gap: 20px; padding: 20px 0;">
-        <a href="/search_page" style="color: #4caf50; text-decoration: none; font-weight: bold;">Обычный поиск (Search
-            All Tables)</a>
-        <a href="/search_page_fts" style="color: #ff9800; text-decoration: none; font-weight: bold;">Продвинутый FTS
-            Поиск (с лемматизацией)</a>
+<nav>
+    <a class="nav-brand" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link active" href="/">🏠 Главная</a>
+        <a class="nav-link" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
     </div>
+</nav>
 
-    <h1>SQLite Query Interface</h1>
+<div class="container">
+    <div class="page-title">SQLite Query Interface</div>
+    <div class="page-subtitle">Управление архивами ВКонтакте и база данных сообщений</div>
 
-    <div class="table-list">
-        <h2>Tables in the Database</h2>
-        <ul>
+    <!-- Tables list -->
+    <div class="card">
+        <div class="card-title">
+            <span class="icon icon-blue">🗄️</span>
+            Таблицы в базе данных
+            <span style="margin-left:auto;font-size:0.75rem;color:var(--muted);font-weight:400;">Наведите — появится кнопка удаления</span>
+        </div>
+        <div class="tables-grid">
             {% for table in table_list %}
-            <li>{{ table }}</li>
+            <div class="table-row" data-table="{{ table }}">
+                <span class="table-name">{{ table }}</span>
+                <button class="btn-drop" onclick="confirmDrop('{{ table }}')">🗑 Удалить</button>
+            </div>
             {% endfor %}
-        </ul>
+        </div>
     </div>
 
-    <form action="/query" method="post" enctype="multipart/form-data">
-        <label for="query">Enter SQL Query:</label>
-        <textarea name="query" rows="4"
-            cols="50">SELECT * FROM kanaev_t WHERE message_text LIKE '%т%' AND attachment_links LIKE '%http%' LIMIT 5</textarea>
-        <br>
-        <input type="submit" value="Execute Query">
-    </form>
-
-    <div class="upload-container">
-        <h1>Загрузка Архивов в Базу Данных</h1>
-        
-        <div style="display: flex; gap: 40px; justify-content: space-between; flex-wrap: wrap;">
-            
-            <div style="flex: 1; background-color: #444; padding: 20px; border-radius: 8px;">
-                <h2 style="color: #4caf50; font-size: 1.2em;">Загрузка классических HTML-архивов ВК</h2>
-                <form action="/" method="post" enctype="multipart/form-data" style="margin: 0; padding: 0; box-shadow: none; background: transparent;">
-                    <label for="file_html" style="color: #aaa;">Выберите файл (HTML дамп .zip):</label>
-                    <input type="file" name="file" id="file_html" required style="margin: 10px 0; width: 100%;">
-                    <input type="submit" value="Upload HTML Archive" style="width: 100%;">
-                </form>
-            </div>
-            
-            <div style="flex: 1; background-color: #444; padding: 20px; border-radius: 8px; border-left: 5px solid #ff9800;">
-                <h2 style="color: #ff9800; font-size: 1.2em;">Загрузка продвинутых JSON-архивов</h2>
-                <form action="/upload_json" method="post" enctype="multipart/form-data" style="margin: 0; padding: 0; box-shadow: none; background: transparent;">
-                    <label for="file_json" style="color: #aaa;">Выберите файл (JSON дамп .zip / .rar):</label>
-                    <input type="file" name="file" id="file_json" required style="margin: 10px 0; width: 100%;">
-                    <input type="submit" value="Upload JSON Archive" style="width: 100%; background-color: #ff9800;">
-                </form>
-            </div>
-            
+    <!-- SQL Query -->
+    <div class="card">
+        <div class="card-title">
+            <span class="icon icon-green">💻</span>
+            Произвольный SQL запрос
         </div>
+        <form class="bare-form" action="/query" method="post" enctype="multipart/form-data">
+            <label for="sql-query">SQL запрос</label>
+            <textarea name="query" id="sql-query" rows="4">SELECT * FROM kanaev_t WHERE message_text LIKE '%т%' AND attachment_links LIKE '%http%' LIMIT 5</textarea>
+            <button type="submit" class="btn btn-primary">▶ Выполнить запрос</button>
+        </form>
+    </div>
 
+    <!-- Upload -->
+    <div class="card">
+        <div class="card-title">
+            <span class="icon icon-orange">📦</span>
+            Загрузка архивов ВКонтакте
+        </div>
+        <p style="color: var(--muted); font-size:0.88rem; margin-bottom:16px; line-height:1.6;">
+            Поддерживаются <strong style="color:var(--text)">.zip</strong> и <strong style="color:var(--text)">.rar</strong>.
+            Формат определяется автоматически: при наличии файлов вида <code style="background:var(--bg2); padding:2px 6px; border-radius:4px;">&lt;digits&gt;.json</code> будет обработан JSON, иначе — HTML.
+        </p>
+        <form class="bare-form" action="/" method="post" enctype="multipart/form-data" id="upload-form">
+            <label for="file_archive">Выберите архив</label>
+            <input type="file" name="file" id="file_archive" required accept=".zip,.rar">
+            <div id="name-check" style="font-size:0.85rem; margin-top:6px; display:none;"></div>
+            <button type="submit" class="btn btn-orange" id="upload-btn" style="width:100%; justify-content:center; margin-top:4px;">⬆ Загрузить архив</button>
+        </form>
         {% if upload_status %}
-        <p class="upload-status">{{ upload_status }}</p>
+        <div class="status-msg success">✅ {{ upload_status }}</div>
         {% endif %}
-
         {% if error_status %}
-        <p class="error-status">{{ error_status }}</p>
+        <div class="status-msg error">❌ {{ error_status }}</div>
         {% endif %}
+    </div>
 
-        <h2 style="margin-top: 40px; border-top: 1px solid #555; padding-top: 20px;">Управление базой данных</h2>
-        <div style="display: flex; gap: 20px;">
-            <button onclick="runAdminCommand('/manual_index')" style="background-color: #2196F3; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer;">
-                🔄 Запустить ручную FTS-индексацию
-            </button>
-            <button onclick="runAdminCommand('/deduplicate_tables')" style="background-color: #f44336; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer;">
-                🗑️ Очистить дублированные таблицы
-            </button>
+    <!-- DB Management -->
+    <div class="card">
+        <div class="card-title">
+            <span class="icon icon-red">⚙️</span>
+            Управление базой данных
         </div>
-        <p id="admin-status" style="margin-top: 15px; font-weight: bold;"></p>
+        <div class="admin-row">
+            <button onclick="runAdminCommand('/manual_index')" class="btn btn-blue">🔄 FTS-индексация</button>
+            <button onclick="runAdminCommand('/deduplicate_tables')" class="btn btn-red">🗑️ Удалить дубликаты</button>
+            <button onclick="confirmClearUploads()" class="btn btn-secondary">🗂 Очистить uploads/</button>
+            <button onclick="confirmSun9()" class="btn btn-secondary">sun9 → sun1</button>
+        </div>
+        <div id="admin-status-live"></div>
+    </div>
 
-        <script>
-            function runAdminCommand(url) {
-                const statusEl = document.getElementById('admin-status');
-                statusEl.textContent = "Выполнение... Пожалуйста, подождите.";
-                statusEl.style.color = "#ff9800";
-                
-                fetch(url, { method: 'POST' })
-                    .then(response => response.json())
+    <!-- Quick links -->
+    <div class="quick-links">
+        <a href="/search_page" class="quick-link">
+            <span class="ql-emoji">🔍</span>
+            <div>
+                <div class="ql-label">Обычный поиск</div>
+                <div class="ql-desc">По всем таблицам</div>
+            </div>
+        </a>
+        <a href="/search_page_fts" class="quick-link">
+            <span class="ql-emoji">⚡</span>
+            <div>
+                <div class="ql-label">FTS Поиск</div>
+                <div class="ql-desc">С лемматизацией</div>
+            </div>
+        </a>
+        <a href="/favorites" class="quick-link">
+            <span class="ql-emoji">⭐</span>
+            <div>
+                <div class="ql-label">Избранное</div>
+                <div class="ql-desc">Сохранённые сообщения</div>
+            </div>
+        </a>
+        <a href="/analytics" class="quick-link">
+            <span class="ql-emoji">📊</span>
+            <div>
+                <div class="ql-label">Аналитика</div>
+                <div class="ql-desc">Графики и статистика</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Confirm modal -->
+<div class="confirm-overlay" id="confirmModal">
+    <div class="confirm-box">
+        <div class="confirm-title" id="confirmTitle"></div>
+        <div class="confirm-msg" id="confirmMsg"></div>
+        <div class="confirm-actions">
+            <button class="btn-confirm-cancel" onclick="closeConfirm()">Отмена</button>
+            <button class="btn-confirm-ok" id="confirmOkBtn">Удалить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const statusEl = () => document.getElementById('admin-status-live');
+
+    function runAdminCommand(url) {
+        statusEl().innerHTML = '<span style="color:var(--orange)">⏳ Выполнение... Пожалуйста, подождите.</span>';
+        fetch(url, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    statusEl().innerHTML = '<span style="color:var(--green)">✅ ' + data.success + '</span>';
+                    if (url === '/deduplicate_tables') setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    statusEl().innerHTML = '<span style="color:var(--red)">❌ ' + data.error + '</span>';
+                }
+            })
+            .catch(err => {
+                statusEl().innerHTML = '<span style="color:var(--red)">❌ Сетевая ошибка: ' + err + '</span>';
+            });
+    }
+
+    let _confirmCallback = null;
+
+    function openConfirm(title, msg, okLabel, callback) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMsg').innerHTML = msg;
+        document.getElementById('confirmOkBtn').textContent = okLabel || 'Подтвердить';
+        _confirmCallback = callback;
+        document.getElementById('confirmModal').classList.add('open');
+    }
+    function closeConfirm() {
+        document.getElementById('confirmModal').classList.remove('open');
+        _confirmCallback = null;
+    }
+    document.getElementById('confirmOkBtn').addEventListener('click', function() {
+        const cb = _confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+    });
+    document.getElementById('confirmModal').addEventListener('click', function(e) {
+        if (e.target === this) closeConfirm();
+    });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeConfirm(); });
+
+    function confirmSun9() {
+        openConfirm(
+            'Заменить sun9 на sun1?',
+            'Во всех таблицах ссылки <strong>://sun9-</strong> станут <strong>://sun1-</strong>.',
+            'Заменить',
+            () => runAdminCommand('/replace_sun9')
+        );
+    }
+
+    function confirmDrop(tableName) {
+        openConfirm(
+            '🗑 Удалить таблицу?',
+            `Вы уверены, что хотите безвозвратно удалить таблицу <strong>${tableName}</strong> и все её данные? Это действие нельзя отменить.`,
+            'Удалить навсегда',
+            () => dropTable(tableName)
+        );
+    }
+
+    function dropTable(tableName) {
+        statusEl().innerHTML = '<span style="color:var(--orange)">⏳ Удаляю таблицу ' + tableName + '...</span>';
+        fetch('/drop_table', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ table_name: tableName })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                statusEl().innerHTML = '<span style="color:var(--green)">✅ ' + data.success + '</span>';
+                // Remove row from DOM instantly
+                const row = document.querySelector(`.table-row[data-table="${tableName}"]`);
+                if (row) {
+                    row.style.transition = 'opacity 0.3s, transform 0.3s';
+                    row.style.opacity = '0'; row.style.transform = 'translateX(-10px)';
+                    setTimeout(() => row.remove(), 320);
+                }
+            } else {
+                statusEl().innerHTML = '<span style="color:var(--red)">❌ ' + data.error + '</span>';
+            }
+        })
+        .catch(err => {
+            statusEl().innerHTML = '<span style="color:var(--red)">❌ Сетевая ошибка: ' + err + '</span>';
+        });
+    }
+
+    function confirmClearUploads() {
+        openConfirm(
+            '🗂 Очистить папку uploads/?',
+            'Все файлы архивов в папке <strong>uploads/</strong> будут удалены. Данные в базе данных останутся нетронутыми.',
+            'Очистить',
+            () => {
+                statusEl().innerHTML = '<span style="color:var(--orange)">⏳ Очищаю папку uploads/...</span>';
+                fetch('/clear_uploads', { method: 'POST' })
+                    .then(r => r.json())
                     .then(data => {
                         if (data.success) {
-                            statusEl.textContent = "✅ " + data.success;
-                            statusEl.style.color = "#4caf50";
-                            if (url === '/deduplicate_tables') {
-                                setTimeout(() => window.location.reload(), 2000);
-                            }
+                            statusEl().innerHTML = '<span style="color:var(--green)">✅ ' + data.success + '</span>';
                         } else {
-                            statusEl.textContent = "❌ " + data.error;
-                            statusEl.style.color = "#f44336";
+                            statusEl().innerHTML = '<span style="color:var(--red)">❌ ' + data.error + '</span>';
                         }
                     })
                     .catch(err => {
-                        statusEl.textContent = "❌ Сетевая ошибка: " + err;
-                        statusEl.style.color = "#f44336";
+                        statusEl().innerHTML = '<span style="color:var(--red)">❌ Сетевая ошибка: ' + err + '</span>';
                     });
             }
-        </script>
-    </div>
+        );
+    }
+    // Upload form: block button on submit to prevent parallel uploads
+    const uploadForm = document.getElementById('upload-form');
+    const uploadBtn = document.getElementById('upload-btn');
+    if (uploadForm && uploadBtn) {
+        uploadForm.addEventListener('submit', function(e) {
+            if (uploadBtn.dataset.dupe === '1') { e.preventDefault(); return; }
+            uploadBtn.disabled = true;
+            uploadBtn.classList.add('btn-uploading');
+            uploadBtn.innerHTML = '<span class="upload-spinner"></span> Загрузка... пожалуйста, подождите';
+        });
+    }
+    // Проверка имени таблицы до загрузки: не заливаем архив, который уже есть в базе
+    const fileInput = document.getElementById('file_archive');
+    const nameCheck = document.getElementById('name-check');
+    if (fileInput && nameCheck) {
+        const check = async () => {
+            const file = fileInput.files[0];
+            nameCheck.style.display = 'none';
+            delete uploadBtn.dataset.dupe;
+            uploadBtn.disabled = false;
+            if (!file) return;
+            try {
+                const res = await fetch('/api/check_table?filename=' + encodeURIComponent(file.name));
+                const data = await res.json();
+                if (data.exists) {
+                    uploadBtn.dataset.dupe = '1';
+                    uploadBtn.disabled = true;
+                    nameCheck.innerHTML = '<span style="color:var(--red)">❌ Таблица «' + data.table + '» уже загружена. Удалите её на странице ниже, если нужно залить архив заново.</span>';
+                    nameCheck.style.display = 'block';
+                }
+            } catch (err) { /* сеть упала — пропускаем, сервер всё равно проверит */ }
+        };
+        fileInput.addEventListener('change', check);
+    }
+</script>
 </body>
-
 </html>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VK Archive — Избранное</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --card: #1a2030;
+            --border: rgba(255,255,255,0.07);
+            --accent: #4f8ef7; --green: #3ecf8e; --orange: #f59e42; --red: #f05c6e; --yellow: #f5c842;
+            --text: #e8eaf0; --muted: #7a8499; --radius: 12px; --shadow: 0 8px 32px rgba(0,0,0,0.45);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        nav {
+            background: rgba(22,27,39,0.92); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border); padding: 0 32px;
+            display: flex; align-items: center; gap: 4px;
+            position: sticky; top: 0; z-index: 100; height: 58px;
+        }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; margin-right: 24px; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-links { display: flex; align-items: center; gap: 2px; flex: 1; }
+        .nav-link { padding: 6px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.18s; white-space: nowrap; }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-link.active { color: var(--yellow); background: rgba(245,200,66,0.1); }
+
+        .container { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+        .page-title { font-size: 1.7rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.5px; }
+        .page-subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 30px; }
+
+        /* Fav cards */
+        .fav-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 18px 20px;
+            margin-bottom: 14px;
+            border-left: 3px solid var(--yellow);
+            transition: box-shadow 0.18s, border-color 0.18s;
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .fav-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.4); border-color: var(--yellow); }
+        .fav-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .fav-meta {}
+        .fav-author { font-weight: 600; font-size: 0.9rem; color: var(--orange); }
+        .fav-chat { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+        .fav-date { font-size: 0.78rem; color: var(--muted); text-align: right; white-space: nowrap; }
+        .fav-text { font-size: 0.88rem; line-height: 1.65; color: var(--text); white-space: pre-wrap; word-break: break-word; margin-bottom: 12px; }
+        .fav-attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .fav-attachments img {
+            width: 180px; height: 180px;
+            border-radius: 10px; object-fit: cover; cursor: pointer;
+            transition: transform 0.18s, box-shadow 0.18s; border: 2px solid transparent;
+        }
+        .fav-attachments img:hover { transform: scale(1.04); box-shadow: 0 6px 24px rgba(0,0,0,0.6); border-color: var(--accent); }
+
+        /* Lightbox */
+        .lightbox {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.92); backdrop-filter: blur(10px);
+            align-items: center; justify-content: center;
+        }
+        .lightbox.open { display: flex; animation: lbFadeIn 0.2s ease-out; }
+        @keyframes lbFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .lb-inner { position: relative; display: flex; align-items: center; justify-content: center; }
+        .lb-img { max-width: 88vw; max-height: 88vh; border-radius: 10px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.7); animation: lbImgIn 0.18s ease-out; }
+        @keyframes lbImgIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .lb-close {
+            position: fixed; top: 18px; right: 22px;
+            width: 42px; height: 42px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.2rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000;
+        }
+        .lb-close:hover { background: rgba(255,255,255,0.22); }
+        .lb-nav {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 48px; height: 48px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #fff; font-size: 1.5rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s; z-index: 10000; user-select: none;
+        }
+        .lb-nav:hover { background: rgba(255,255,255,0.22); }
+        .lb-prev { left: -64px; }
+        .lb-next { right: -64px; }
+        .lb-nav.hidden { opacity: 0; pointer-events: none; }
+        .lb-caption { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.55); font-size: 0.82rem; font-family: 'Inter',sans-serif; }
+        .fav-actions { display: flex; justify-content: space-between; align-items: center; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+            border: none; border-radius: 8px; cursor: pointer;
+            font-family: 'Inter',sans-serif; font-size: 0.82rem; font-weight: 600;
+            transition: all 0.18s; text-decoration: none;
+        }
+        .btn-go { background: rgba(62,207,142,0.15); color: var(--green); border: 1px solid rgba(62,207,142,0.25); }
+        .btn-go:hover { background: rgba(62,207,142,0.25); }
+        .btn-remove { background: rgba(240,92,110,0.12); color: var(--red); border: 1px solid rgba(240,92,110,0.2); }
+        .btn-remove:hover { background: rgba(240,92,110,0.25); }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 80px 20px; }
+        .empty-icon { font-size: 4rem; display: block; margin-bottom: 20px; }
+        .empty-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 8px; }
+        .empty-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+        .btn-to-search { background: var(--accent); color: #fff; padding: 11px 24px; }
+        .btn-to-search:hover { background: #3d7ef5; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(79,142,247,0.35); }
+
+        .removing { opacity: 0; transform: scale(0.95); transition: all 0.3s ease-out; }
+    </style>
+</head>
+<body>
+<nav>
+    <a class="nav-brand" href="/">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        VK Archive
+    </a>
+    <div class="nav-links">
+        <a class="nav-link" href="/">🏠 Главная</a>
+        <a class="nav-link" href="/search_page">🔍 Поиск</a>
+        <a class="nav-link" href="/search_page_fts">⚡ FTS Поиск</a>
+        <a class="nav-link active" href="/favorites">⭐ Избранное</a>
+        <a class="nav-link" href="/analytics">📊 Аналитика</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="page-title">⭐ Избранные сообщения</div>
+    <div class="page-subtitle">Сохранённые сообщения из ваших диалогов</div>
+
+    {% if results|length == 0 %}
+    <div class="empty-state">
+        <span class="empty-icon">⭐</span>
+        <div class="empty-title">Избранное пусто</div>
+        <div class="empty-desc">Нажмите ☆ рядом с сообщением, чтобы добавить его в избранное</div>
+        <a href="/search_page_fts" class="btn btn-to-search">⚡ Перейти к поиску</a>
+    </div>
+    {% else %}
+        {% for row in results %}
+        <div class="fav-card" id="fav-{{ row[0] }}">
+            <div class="fav-header">
+                <div class="fav-meta">
+                    <div class="fav-author">{{ row[4] }}</div>
+                    <div class="fav-chat">💬 {{ row[3] }}</div>
+                </div>
+                <div class="fav-date">{{ row[6] }}</div>
+            </div>
+            <div class="fav-text">{{ row[5] }}</div>
+            {% if row[7] and row[7] != '[]' and row[7] != 'null' %}
+            <div class="fav-attachments">
+                {% for link in row[7].strip('[]').split(',') %}
+                    {% set link = link.strip().replace('"', '') %}
+                    {% if link %}<img src="{{ link }}" alt="Вложение">{% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="fav-actions">
+                <a href="/details?id={{ row[1] }}&my_table={{ row[2] }}" class="btn btn-go" target="_blank">↗ Перейти к диалогу</a>
+                <button class="btn btn-remove" onclick="removeFav('{{ row[2] }}', {{ row[1] }}, {{ row[0] }})">🗑 Удалить</button>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<script>
+    function removeFav(tableName, messageId, favId) {
+        fetch('/toggle_favorite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ table_name: tableName, message_id: messageId })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const el = document.getElementById('fav-' + favId);
+                el.classList.add('removing');
+                setTimeout(() => el.remove(), 300);
+            } else {
+                alert('Ошибка: ' + data.error);
+            }
+        });
+    }
+
+    // Lightbox
+    (function() {
+        let lbImages = [], lbIdx = 0;
+        function lbOpen(imgs, idx) {
+            lbImages = imgs; lbIdx = idx;
+            lbShow();
+            document.getElementById('lightbox').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+        function lbClose() {
+            document.getElementById('lightbox').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+        function lbShow() {
+            const img = document.getElementById('lb-img');
+            img.style.animation = 'none'; img.offsetHeight;
+            img.style.animation = 'lbImgIn 0.18s ease-out';
+            img.src = lbImages[lbIdx];
+            document.getElementById('lb-caption').textContent = (lbIdx + 1) + ' / ' + lbImages.length;
+            document.getElementById('lb-prev').classList.toggle('hidden', lbIdx === 0);
+            document.getElementById('lb-next').classList.toggle('hidden', lbIdx === lbImages.length - 1);
+        }
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.fav-attachments') && e.target.tagName === 'IMG') {
+                const wrap = e.target.closest('.fav-attachments');
+                const imgs = Array.from(wrap.querySelectorAll('img')).map(i => i.src);
+                lbOpen(imgs, imgs.indexOf(e.target.src));
+            }
+        });
+        document.getElementById('lb-close').addEventListener('click', lbClose);
+        document.getElementById('lightbox').addEventListener('click', function(e) { if (e.target === this) lbClose(); });
+        document.getElementById('lb-prev').addEventListener('click', function(e) { e.stopPropagation(); if (lbIdx > 0) { lbIdx--; lbShow(); } });
+        document.getElementById('lb-next').addEventListener('click', function(e) { e.stopPropagation(); if (lbIdx < lbImages.length - 1) { lbIdx++; lbShow(); } });
+        document.addEventListener('keydown', function(e) {
+            if (!document.getElementById('lightbox').classList.contains('open')) return;
+            if (e.key === 'Escape') lbClose();
+            if (e.key === 'ArrowLeft' && lbIdx > 0) { lbIdx--; lbShow(); }
+            if (e.key === 'ArrowRight' && lbIdx < lbImages.length - 1) { lbIdx++; lbShow(); }
+        });
+    })();
+</script>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lb-close">✕</button>
+    <div class="lb-inner">
+        <button class="lb-nav lb-prev" id="lb-prev">‹</button>
+        <img class="lb-img" id="lb-img" src="" alt="">
+        <button class="lb-nav lb-next" id="lb-next">›</button>
+    </div>
+    <div class="lb-caption" id="lb-caption"></div>
+</div>
+</body>
+</html>
